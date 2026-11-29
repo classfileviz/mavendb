@@ -65,6 +65,12 @@ final class TestDatabase {
                     "core-1.0.jar", "00000000000000000000000000000000000000c1", 1_500_000_000_000L},
                 {6, "com.example.two", "core", "1.0", 1_000_000_000_000_000L, null,
                     "core-1.0.jar", "00000000000000000000000000000000000000c2", 1_500_000_000_000L},
+                // Only the first of the two groups has a newer core
+                {7, "com.example.one", "core", "1.1", 1_001_000_000_000_000L, null,
+                    "core-1.1.jar", "00000000000000000000000000000000000000c3", 1_510_000_000_000L},
+                // A version with only a classifier file: there is no epoll-4.1.jar
+                {8, "com.example.native", "epoll", "4.1", 4_001_000_000_000_000L, "linux-x86_64",
+                    "epoll-4.1-linux-x86_64.jar", "00000000000000000000000000000000000000e1", 1_600_000_000_000L},
             };
             try (PreparedStatement ps = conn.prepareStatement("""
                 INSERT INTO gav (seqid, group_id, artifact_id, artifact_version, version_seq, major_version,
@@ -78,6 +84,13 @@ final class TestDatabase {
                     ps.addBatch();
                 }
                 ps.executeBatch();
+            }
+            try (PreparedStatement ps = conn.prepareStatement("""
+                UPDATE gav SET major_version = 3, has_signature = 1, has_sources = 1, has_javadoc = 0,
+                               name = 'Apache Commons Lang'
+                WHERE seqid = 2
+                """)) {
+                ps.executeUpdate();
             }
             conn.commit();
 

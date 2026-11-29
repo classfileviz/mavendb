@@ -34,6 +34,12 @@ The diagrams are those of the last site published from `main`.
 
 ![UML of Artifact](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/Artifact.svg)
 
+### FileModified
+
+[Source](FileModified.java) · [Javadoc](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/FileModified.html)
+
+![UML of FileModified](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/FileModified.svg)
+
 ### Gav
 
 [Source](Gav.java) · [Javadoc](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/Gav.html)
@@ -45,6 +51,12 @@ The diagrams are those of the last site published from `main`.
 [Source](GavController.java) · [Javadoc](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/GavController.html)
 
 ![UML of GavController](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/GavController.svg)
+
+### GavPage
+
+[Source](GavPage.java) · [Javadoc](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/GavPage.html)
+
+![UML of GavPage](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/GavPage.svg)
 
 ### GavRepository
 
@@ -63,6 +75,12 @@ The diagrams are those of the last site published from `main`.
 [Source](MavendbApiApplication.java) · [Javadoc](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/MavendbApiApplication.html)
 
 ![UML of MavendbApiApplication](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/MavendbApiApplication.svg)
+
+### NewerVersion
+
+[Source](NewerVersion.java) · [Javadoc](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/NewerVersion.html)
+
+![UML of NewerVersion](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/NewerVersion.svg)
 
 ### RateLimitConfig
 
