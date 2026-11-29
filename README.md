@@ -204,9 +204,14 @@ java --enable-native-access=ALL-UNNAMED -jar mavendb-api/target/mavendb-api.jar 
 | Request | Answer |
 |---|---|
 | `GET /v1/files/{fileName}` | GAVs with this file name, like `commons-lang3-3.12.0.jar` (a name can exist in several groups) |
+| `GET /v1/files/{fileName}/upgrades?limit=1000` | Versions newer than this file's version, oldest first, one per version; empty list if none |
+| `GET /v1/files/{fileName}/last-modified` | Last modified of a `.jar`; a name not in Maven Central, like `epoll-4.1.jar`, gets the newest of that version's classifier files (`exactMatch: false`) |
 | `GET /v1/sha1/{sha1}` | GAVs with a file of this SHA-1 |
 | `GET /v1/groups/{groupId}/artifacts?limit=100&offset=0` | Artifacts of a group, by artifact id; `limit` at most 1000 |
 | `GET /v1/groups/{groupId}/artifacts/{artifactId}/latest` | Latest version of an artifact (numeric order: `3.10` after `3.9`) |
+| `GET /v1/groups/{groupId}/artifacts/{artifactId}/versions/{version}` | Files of one version, main file first |
+| `GET /v1/groups/{groupId}/artifacts/{artifactId}/versions/{version}/upgrades?limit=1000` | Versions newer than this one, oldest first; empty list if none |
+| `GET /v1/gav?after=0&limit=100` | All files in pages: `{items, next}`; pass `next` as `after` for the next page, `next` is null on the last page |
 | `GET /actuator/health` | Health check, not rate limited |
 
 Not found is `404`, bad input `400`, over the rate limit `429`. Every `/v1` answer has the `RateLimit` and
@@ -225,6 +230,7 @@ for example `--mavendb.api.rate-limit.per-client-per-minute=120` or `MAVENDB_API
 
 The API listens on `127.0.0.1:8080`, for a reverse proxy on the same host that terminates HTTPS;
 it takes the client IP from `X-Forwarded-For` of that proxy, so the rate limit applies per real client.
+The nginx site, the systemd unit and the install steps are in [mavendb-api/deploy](mavendb-api/deploy/README.md).
 
 ## Exeuction Time
 

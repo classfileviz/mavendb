@@ -1,0 +1,57 @@
+# systemd unit of mavendb-api: see README.md in this folder.
+#
+#   sudo cp mavendb-api.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now mavendb-api
+#   journalctl -u mavendb-api -f
+
+[Unit]
+Description=mavendb-api: read-only Maven Central metadata API
+Documentation=https://github.com/classfileviz/mavendb
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+# Unprivileged system user: the API listens on 127.0.0.1:8080, nginx serves ports 80 and 443
+User=mavendb
+Group=mavendb
+WorkingDirectory=/opt/mavendb-api
+
+# Settings of application.properties, overridden here; an /opt/mavendb-api/application.properties also works
+Environment=MAVENDB_API_SQLITE_PATH=/var/lib/mavendb-api/mavendb.sqlite
+# Heap only: the SQLite page cache (pool-size x cache-size-kib, 256 MiB by default) and the memory map are outside it
+Environment="JAVA_OPTS=-Xms256m -Xmx512m -XX:+UseCompactObjectHeaders -XX:+ExitOnOutOfMemoryError"
+
+# sqlite-jdbc loads its native library through JNI
+ExecStart=/usr/bin/java --enable-native-access=ALL-UNNAMED $JAVA_OPTS -jar /opt/mavendb-api/mavendb-api.jar
+
+# The JVM exits with 143 on SIGTERM; Spring Boot finishes the requests in progress first
+SuccessExitStatus=143
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+# Hardening: the API only reads its jar and the SQLite file
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+# Writable, private /tmp: sqlite-jdbc unpacks its native library there and Tomcat keeps its work folder there
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target
