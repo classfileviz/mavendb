@@ -14,7 +14,7 @@
 
     <name>mavendb</name>
     <description>Maven Central metadata: database loader and query API</description>
-    <url>https://github.com/classviz/mavendb</url>
+    <url>https://github.com/classfileviz/mavendb</url>
 
     <modules>
         <module>mavendb-loader</module>
@@ -68,23 +68,23 @@
     </properties>
 
     <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false" child.scm.url.inherit.append.path="false">
-        <connection>scm:git:https://github.com/classviz/mavendb</connection>
-        <developerConnection>scm:git:https://github.com/classviz/mavendb</developerConnection>
-        <url>https://github.com/classviz/mavendb</url>
+        <connection>scm:git:https://github.com/classfileviz/mavendb</connection>
+        <developerConnection>scm:git:https://github.com/classfileviz/mavendb</developerConnection>
+        <url>https://github.com/classfileviz/mavendb</url>
     </scm>
     <issueManagement>
         <system>github</system>
-        <url>https://github.com/classviz/mavendb/issues</url>
+        <url>https://github.com/classfileviz/mavendb/issues</url>
     </issueManagement>
     <distributionManagement>
         <repository>
             <id>github</id>
-            <name>GitHub classviz Apache Maven Packages</name>
-            <url>https://maven.pkg.github.com/classviz/mavendb</url>
+            <name>GitHub classfileviz Apache Maven Packages</name>
+            <url>https://maven.pkg.github.com/classfileviz/mavendb</url>
         </repository>
         <site>
             <id>github.com</id>
-            <url>scm:git:https://github.com/classviz/mavendb.git</url>
+            <url>scm:git:https://github.com/classfileviz/mavendb.git</url>
         </site>
     </distributionManagement>
 

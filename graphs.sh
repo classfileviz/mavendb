@@ -37,7 +37,7 @@ module_graph() {
 # It embeds the UML diagrams (umldoclet) of the package and of each class from the javadoc on the published site.
 # The classes are listed from target/classes: Outer$Inner.class -> Outer.Inner, as umldoclet names the diagrams.
 # The READMEs are committed; the Build workflow fails when they are not up to date.
-SITE_APIDOCS=https://amosshi.github.io/mavendb/apidocs
+SITE_APIDOCS=https://classfileviz.github.io/mavendb/apidocs
 uml_readme() {
     find "$1/target/classes" -name '*.class' ! -name 'package-info.class' -exec dirname {} \; | LC_ALL=C sort -u | while read -r dir; do
         pkg_dir="${dir#"$1/target/classes/"}"
