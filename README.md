@@ -19,22 +19,22 @@ This application will scan all `maven` repos items and store them to database. S
 All 3rd party versions are set once, in the `<dependencyManagement>` of the root [pom.xml](pom.xml);
 the module poms declare dependencies without versions.
 
-Dependency graphs, from the [javadoc](https://amosshi.github.io/mavendb/apidocs/) on the published site (see [Site](#site)):
+Dependency graphs, from the [javadoc](https://classfileviz.github.io/mavendb/apidocs/) on the published site (see [Site](#site)):
 
 <details>
 <summary>mavendb-loader: jar graph and module graph</summary>
 
-![Jar graph of mavendb-loader](https://amosshi.github.io/mavendb/apidocs/org/mavendb/loader/doc-files/jar-graph.svg)
+![Jar graph of mavendb-loader](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/loader/doc-files/jar-graph.svg)
 
-![Module graph of mavendb-loader](https://amosshi.github.io/mavendb/apidocs/org/mavendb/loader/doc-files/module-graph.svg)
+![Module graph of mavendb-loader](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/loader/doc-files/module-graph.svg)
 </details>
 
 <details>
 <summary>mavendb-api: jar graph and module graph</summary>
 
-![Jar graph of mavendb-api](https://amosshi.github.io/mavendb/apidocs/org/mavendb/api/doc-files/jar-graph.svg)
+![Jar graph of mavendb-api](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/doc-files/jar-graph.svg)
 
-![Module graph of mavendb-api](https://amosshi.github.io/mavendb/apidocs/org/mavendb/api/doc-files/module-graph.svg)
+![Module graph of mavendb-api](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/api/doc-files/module-graph.svg)
 </details>
 
 ## Prepare Database
