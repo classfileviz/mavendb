@@ -32,34 +32,6 @@
             </includes>
         </fileSet>
         <fileSet>
-            <directory>${project.build.directory}/db/mysql</directory>
-            <outputDirectory>db/mysql</outputDirectory>
-            <includes>
-                <include>*.sql</include>
-            </includes>
-        </fileSet>
-        <fileSet>
-            <directory>${project.build.directory}/db/opensearch</directory>
-            <outputDirectory>db/opensearch</outputDirectory>
-            <includes>
-                <include>*.json</include>
-            </includes>
-        </fileSet>
-        <fileSet>
-            <directory>${project.build.directory}/db/psql</directory>
-            <outputDirectory>db/psql</outputDirectory>
-            <includes>
-                <include>*.sql</include>
-            </includes>
-        </fileSet>
-        <fileSet>
-            <directory>${project.build.directory}/db/mariadb</directory>
-            <outputDirectory>db/mariadb</outputDirectory>
-            <includes>
-                <include>*.sql</include>
-            </includes>
-        </fileSet>
-        <fileSet>
             <directory>${project.build.directory}/db/duckdb</directory>
             <outputDirectory>db/duckdb</outputDirectory>
             <includes>
@@ -71,15 +43,6 @@
             <outputDirectory>db/sqlite</outputDirectory>
             <includes>
                 <include>*.sql</include>
-            </includes>
-        </fileSet>
-        <fileSet>
-            <directory>${project.build.directory}/docker</directory>
-            <outputDirectory>docker</outputDirectory>
-            <includes>
-                <include>.env</include>
-                <include>compose*</include>
-                <include>docker*</include>
             </includes>
         </fileSet>
         <fileSet>

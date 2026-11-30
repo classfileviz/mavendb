@@ -4,17 +4,14 @@ import java.util.Arrays;
 import java.util.stream.Collectors;
 
 /**
- * Supported target database types.
+ * Supported target database types: both are single-file embedded databases.
  *
  * <p>Leaf type: depends on no other class in this package.
  */
 enum DatabaseType {
-    MYSQL,
-    MARIADB,
-    MONGODB,
-    OPENSEARCH,
-    PSQL,
+    /** For mavendb-api and local bulk analysis. */
     SQLITE,
+    /** For analysis. */
     DUCKDB;
 
     /**

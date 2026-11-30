@@ -17,16 +17,12 @@ updates:
       # One PR for all minor/patch bumps instead of a dozen separate PRs
       maven-minor-patch:
         update-types: ["minor", "patch"]
-      # JDBC drivers / DB clients often move together
+      # JDBC drivers and the BSON library
       database-drivers:
         patterns:
           - "org.xerial:*"
-          - "org.postgresql:*"
-          - "com.mysql:*"
-          - "org.mariadb.jdbc:*"
           - "org.mongodb:*"
           - "org.duckdb:*"
-          - "org.opensearch*"
       # mavendb-api: the Spring Boot BOM, its plugin and starters move together
       spring-boot:
         patterns:
@@ -34,16 +30,6 @@ updates:
     # ignore:
     #   - dependency-name: "org.apache.maven.indexer:*"
     #     update-types: ["version-update:semver-major"]
-
-  # Docker images in the compose files
-  - package-ecosystem: "docker-compose"
-    directory: "/mavendb-loader/src/main/resources/docker"
-    schedule:
-      interval: "monthly"
-    labels: ["dependencies", "docker"]
-    groups:
-      docker-images:
-        patterns: ["*"]
 
   # Actions used in .github/workflows
   - package-ecosystem: "github-actions"

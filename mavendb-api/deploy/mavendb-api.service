@@ -13,7 +13,7 @@ Wants=network-online.target
 
 [Service]
 Type=exec
-# Unprivileged system user: the API listens on 127.0.0.1:8080, nginx serves ports 80 and 443
+# Unprivileged system user: the API listens on 127.0.0.1:8080, Apache serves ports 80 and 443
 User=mavendb
 Group=mavendb
 WorkingDirectory=/opt/mavendb-api

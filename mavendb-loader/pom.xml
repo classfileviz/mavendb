@@ -26,27 +26,6 @@
         </dependency>
 
         <dependency>
-            <groupId>org.mariadb.jdbc</groupId>
-            <artifactId>mariadb-java-client</artifactId>
-            <type>jar</type>
-            <scope>compile</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>com.mysql</groupId>
-            <artifactId>mysql-connector-j</artifactId>
-            <type>jar</type>
-            <scope>compile</scope>
-            <exclusions>
-                <!-- Only for the X DevAPI: plain JDBC does not use it -->
-                <exclusion>
-                    <groupId>com.google.protobuf</groupId>
-                    <artifactId>protobuf-java</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-
-        <dependency>
             <groupId>commons-cli</groupId>
             <artifactId>commons-cli</artifactId>
             <type>jar</type>
@@ -67,18 +46,12 @@
             <scope>compile</scope>
         </dependency>
 
+        <!-- BSON Document only: the in-memory record and its JSON; no MongoDB driver -->
         <dependency>
             <groupId>org.mongodb</groupId>
-            <artifactId>mongodb-driver-sync</artifactId>
+            <artifactId>bson</artifactId>
             <type>jar</type>
             <scope>compile</scope>
-            <exclusions>
-                <!-- Only to store Java records: the loader stores Documents -->
-                <exclusion>
-                    <groupId>org.mongodb</groupId>
-                    <artifactId>bson-record-codec</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
 
         <dependency>
@@ -86,20 +59,6 @@
             <artifactId>mybatis</artifactId>
             <type>jar</type>
             <scope>compile</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>org.postgresql</groupId>
-            <artifactId>postgresql</artifactId>
-            <type>jar</type>
-            <scope>compile</scope>
-            <exclusions>
-                <!-- Compile-time annotations only -->
-                <exclusion>
-                    <groupId>org.checkerframework</groupId>
-                    <artifactId>checker-qual</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
 
         <dependency>
@@ -150,14 +109,13 @@
     </dependencies>
 
     <build>
-        <!-- bin, etc, db and docker are copied to target/ by maven-resources-plugin below; keep them out of the jar -->
+        <!-- bin, etc and db are copied to target/ by maven-resources-plugin below; keep them out of the jar -->
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
                 <excludes>
                     <exclude>bin/**</exclude>
                     <exclude>db/**</exclude>
-                    <exclude>docker/**</exclude>
                     <exclude>etc/**</exclude>
                 </excludes>
             </resource>
@@ -322,23 +280,6 @@
                             <resources>
                                 <resource>
                                     <directory>src/main/resources/db</directory>
-                                    <filtering>true</filtering>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-
-                    <execution>
-                        <id>copy-docker</id>
-                        <phase>validate</phase>
-                        <goals>
-                            <goal>copy-resources</goal>
-                        </goals>
-                        <configuration>
-                            <outputDirectory>${basedir}/target/docker</outputDirectory>
-                            <resources>
-                                <resource>
-                                    <directory>src/main/resources/docker</directory>
                                     <filtering>true</filtering>
                                 </resource>
                             </resources>

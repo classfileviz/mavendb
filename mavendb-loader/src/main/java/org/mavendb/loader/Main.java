@@ -158,6 +158,11 @@ public class Main {
         try {
             scanner.perform(loadConfig(), summary);
             summary.succeeded();
+            // Only after a successful load: the file says the database is complete, and is published with it
+            Path databaseFile = summary.databaseFile();
+            if (databaseFile != null) {
+                summary.writeDataProperties(databaseFile.resolveSibling(databaseFile.getFileName() + ".properties"));
+            }
         } catch (IOException | SQLException | RuntimeException e) {
             summary.failed(e);
             throw e;
