@@ -1,10 +1,14 @@
 package org.mavendb.loader;
 
+import java.net.URI;
+import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
+import org.mavendb.download.IndexDownloader;
 
 /**
  * Manages application configuration parsing and validation.
@@ -18,6 +22,8 @@ class ConfigurationManager {
     /* ------- Configuration Property Keys ------- */
     private static final String CONFIG_SQLITE_URL = "org.mavendb.sqlite.url";
     private static final String CONFIG_DUCKDB_URL = "org.mavendb.duckdb.url";
+    private static final String CONFIG_INDEX_DIR = "org.mavendb.index.dir";
+    private static final String CONFIG_INDEX_URL = "org.mavendb.index.url";
 
     /* ------- Configuration Defaults ------- */
     protected static final String DATABASE_NAME = "mavendb";
@@ -173,6 +179,28 @@ class ConfigurationManager {
      */
     public String getDuckdbUrl() {
         return config.getProperty(CONFIG_DUCKDB_URL, DEFAULT_DUCKDB_URL);
+    }
+
+    /**
+     * Folder of the downloaded Maven index, where {@code --download} writes and a load without {@code -f} reads.
+     *
+     * @return {@code org.mavendb.index.dir}, or {@link IndexDownloader#defaultDir(Path, URI)} of {@link #getIndexUrl()}
+     */
+    public Path getIndexDir() {
+        String dir = config.getProperty(CONFIG_INDEX_DIR);
+        return dir == null || dir.isBlank()
+            ? IndexDownloader.defaultDir(Path.of(System.getProperty("user.home")), getIndexUrl())
+            : Path.of(dir.trim());
+    }
+
+    /**
+     * Where the Maven index is downloaded from.
+     *
+     * @return {@code org.mavendb.index.url}, or {@link IndexDownloader#DEFAULT_URL}
+     */
+    public URI getIndexUrl() {
+        String url = config.getProperty(CONFIG_INDEX_URL);
+        return url == null || url.isBlank() ? IndexDownloader.DEFAULT_URL : URI.create(url.trim());
     }
 
     /**

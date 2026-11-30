@@ -23,6 +23,7 @@ import org.apache.commons.cli.Option;
 import org.apache.commons.cli.Options;
 import org.apache.commons.cli.ParseException;
 import org.apache.commons.cli.help.HelpFormatter;
+import org.mavendb.download.IndexDownloader;
 
 /**
  * Entrance of the application.
@@ -97,7 +98,6 @@ public class Main {
         System.setProperty("java.util.logging.SimpleFormatter.format", "%1$tY-%1$tm-%1$td %1$tH:%1$tM:%1$tS %4$s %2$s %5$s%6$s%n");
         LOG.log(Level.INFO, "Started");
 
-        // Help first: the parser rejects a command line without the required -d and -f options
         if (Arrays.asList(args).contains("-" + CommandOptions.OPTION_HELP.getOpt())
             || Arrays.asList(args).contains("--" + CommandOptions.OPTION_HELP.getLongOpt())) {
             Main.printHelp();
@@ -120,8 +120,32 @@ public class Main {
             return EXIT_OK;
         }
 
+        Properties config = loadConfig();
+        ConfigurationManager configMgr = new ConfigurationManager(config);
+        Path indexDir = line.hasOption(CommandOptions.OPTION_INDEX_DIR_LONGOPT)
+            ? Path.of(line.getOptionValue(CommandOptions.OPTION_INDEX_DIR_LONGOPT))
+            : configMgr.getIndexDir();
+
+        if (line.hasOption(CommandOptions.OPTION_DOWNLOAD_LONGOPT)) {
+            setupFileLogging("download");
+            try (IndexDownloader downloader = new IndexDownloader(configMgr.getIndexUrl(), indexDir)) {
+                switch (downloader.download()) {
+                    case IndexDownloader.Downloaded(var timestamp, var bytes, var took) ->
+                        LOG.log(Level.INFO, "Downloaded the index of {0} to {1}: {2} MiB in {3} s",
+                            new Object[]{timestamp, indexDir, bytes >> 20, took.toSeconds()});
+                    case IndexDownloader.UpToDate(var timestamp) ->
+                        LOG.log(Level.INFO, "The index in {0} is up to date: {1}", new Object[]{indexDir, timestamp});
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Interrupted while downloading the index", e);
+            }
+            LOG.log(Level.INFO, "Finished");
+            return EXIT_OK;
+        }
+
         String dbTypeStringValue = line.getOptionValue(CommandOptions.OPTION_DB_TYPE_LONGOPT);
-        if (dbTypeStringValue.isBlank()) {
+        if (dbTypeStringValue == null || dbTypeStringValue.isBlank()) {
             LOG.log(Level.SEVERE, "Database type is required");
             Main.printHelp();
             return EXIT_INVALID_ARGUMENTS;
@@ -137,13 +161,17 @@ public class Main {
             return EXIT_INVALID_ARGUMENTS;
         }
 
-        String logBaseName = Main.setupFileLogging(dbType);
+        String logBaseName = Main.setupFileLogging(dbType.name().toLowerCase());
 
+        // Without -f: the folder --download writes to
         String reposFolder = line.getOptionValue(CommandOptions.OPTION_REPOS_FOLDER_LONGOPT);
-        if (reposFolder.isBlank()) {
-            LOG.log(Level.SEVERE, "Repository folder is required");
-            Main.printHelp();
-            return EXIT_INVALID_ARGUMENTS;
+        if (reposFolder == null || reposFolder.isBlank()) {
+            if (!Files.isRegularFile(indexDir.resolve(IndexDownloader.INDEX_PROPERTIES))) {
+                LOG.log(Level.SEVERE, "No index in {0}: download it first with --download, or give the index folder with -f", indexDir);
+                return EXIT_INVALID_ARGUMENTS;
+            }
+            reposFolder = indexDir.toAbsolutePath().toUri().toString();
+            LOG.log(Level.INFO, "Index folder: {0}", reposFolder);
         }
 
         MvnScanner scanner;
@@ -156,7 +184,7 @@ public class Main {
 
         RunSummary summary = new RunSummary(dbType, reposFolder, logBaseName + ".log");
         try {
-            scanner.perform(loadConfig(), summary);
+            scanner.perform(config, summary);
             summary.succeeded();
             // Only after a successful load: the file says the database is complete, and is published with it
             Path databaseFile = summary.databaseFile();
@@ -176,15 +204,15 @@ public class Main {
 
     /**
      * Add a log file handler to the root logger, so all log output also goes to
-     * <code>log/&lt;timestamp&gt;-&lt;dbtype&gt;.log</code> next to the jar file.
+     * <code>log/&lt;timestamp&gt;-&lt;task&gt;.log</code> next to the jar file.
      *
-     * @param dbType Database type, used as part of the log file name
-     * @return Base name of the log file, <code>&lt;timestamp&gt;-&lt;dbtype&gt;</code>, shared by the run summary JSON
+     * @param task What this run does, used as part of the log file name: the database type, or {@code download}
+     * @return Base name of the log file, <code>&lt;timestamp&gt;-&lt;task&gt;</code>, shared by the run summary JSON
      * @throws IOException Failed to create the log folder or log file
      */
-    private static String setupFileLogging(DatabaseType dbType) throws IOException {
+    private static String setupFileLogging(String task) throws IOException {
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd.HHmmss"));
-        String logBaseName = timestamp + "-" + dbType.name().toLowerCase();
+        String logBaseName = timestamp + "-" + task;
         String logFileName = AppPaths.getFileName(AppPaths.DIR_LOG, logBaseName + ".log");
         Files.createDirectories(Path.of(AppPaths.getFileName(AppPaths.DIR_LOG, "")));
 
@@ -228,23 +256,46 @@ public class Main {
          */
         private static final String OPTION_DB_TYPE_LONGOPT = "dbtype";
 
+        /** Command line option: download the index, long name format. */
+        private static final String OPTION_DOWNLOAD_LONGOPT = "download";
+
+        /** Command line option: index folder, long name format. */
+        private static final String OPTION_INDEX_DIR_LONGOPT = "indexdir";
+
         /**
-         * Command line option: Maven Repos name to scan, like central, spring.
+         * Command line option: database type to load; required unless {@code --download}.
          */
         private static final Option OPTION_DB_TYPE = Option.builder("d")
             .longOpt(OPTION_DB_TYPE_LONGOPT)
             .hasArg()
-            .desc("Database type, like " + DatabaseType.names() + ".")
-            .required()
+            .desc("Database type to load: " + DatabaseType.names() + ". Required unless --download.")
             .get();
         /**
-         * Command line option: Maven Repos name to scan, like central, spring.
+         * Command line option: index folder to load from, as a URI.
          */
         private static final Option OPTION_REPOS_FOLDER = Option.builder("f")
             .longOpt(OPTION_REPOS_FOLDER_LONGOPT)
             .hasArg()
-            .desc("Maven Repos folder to scan, like central, spring; the folder will match to the config file at etc/repos-<the name>.properties.")
-            .required()
+            .desc("Index folder to load from, as a URI, like file:///data/maven-index/."
+                + " Default: the folder --download writes to.")
+            .get();
+        /**
+         * Command line option: download the index, then exit.
+         */
+        private static final Option OPTION_DOWNLOAD = Option.builder("g")
+            .longOpt(OPTION_DOWNLOAD_LONGOPT)
+            .hasArg(false)
+            .desc("Download the Maven Central index into the index folder when a newer one is published, then exit."
+                + " Skips the download when the local copy is the published index already.")
+            .get();
+        /**
+         * Command line option: index folder.
+         */
+        private static final Option OPTION_INDEX_DIR = Option.builder("i")
+            .longOpt(OPTION_INDEX_DIR_LONGOPT)
+            .hasArg()
+            .desc("Index folder for --download, and for a load without -f."
+                + " Default: org.mavendb.index.dir in etc/config.properties, else <user home>/.mavendb/<host>/<path> of the index URL.")
             .get();
         /**
          * Command line option: print help information.
@@ -261,6 +312,8 @@ public class Main {
         static {
             OPTIONS.addOption(OPTION_DB_TYPE);
             OPTIONS.addOption(OPTION_REPOS_FOLDER);
+            OPTIONS.addOption(OPTION_DOWNLOAD);
+            OPTIONS.addOption(OPTION_INDEX_DIR);
             OPTIONS.addOption(OPTION_HELP);
         }
     }
