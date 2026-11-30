@@ -8,7 +8,7 @@ import java.util.logging.Logger;
 
 /**
  * Manages application configuration parsing and validation.
- * Handles batch sizes, thread pool configuration, and database credentials.
+ * Handles the database file URLs, batch sizes and thread pool configuration.
  */
 class ConfigurationManager {
 
@@ -16,31 +16,13 @@ class ConfigurationManager {
     private static final Logger LOG = Logger.getLogger(ConfigurationManager.class.getName());
 
     /* ------- Configuration Property Keys ------- */
-    private static final String CONFIG_MYSQL_URL = "org.mavendb.mysql.url";
-    private static final String CONFIG_MYSQL_USER = "org.mavendb.mysql.user";
-    private static final String CONFIG_MYSQL_PASSWORD = "org.mavendb.mysql.password";
-    private static final String CONFIG_MARIADB_URL = "org.mavendb.mariadb.url";
-    private static final String CONFIG_MARIADB_USER = "org.mavendb.mariadb.user";
-    private static final String CONFIG_MARIADB_PASSWORD = "org.mavendb.mariadb.password";
-    private static final String CONFIG_PSQL_URL = "org.mavendb.psql.url";
-    private static final String CONFIG_PSQL_USER = "org.mavendb.psql.user";
-    private static final String CONFIG_PSQL_PASSWORD = "org.mavendb.psql.password";
     private static final String CONFIG_SQLITE_URL = "org.mavendb.sqlite.url";
     private static final String CONFIG_DUCKDB_URL = "org.mavendb.duckdb.url";
-    private static final String CONFIG_MONGODB_URL = "org.mavendb.mongodb.url";
-    private static final String CONFIG_OPENSEARCH_URL = "org.mavendb.opensearch.url";
-    private static final String CONFIG_OPENSEARCH_USER = "org.mavendb.opensearch.user";
-    private static final String CONFIG_OPENSEARCH_PASSWORD = "org.mavendb.opensearch.password";
 
     /* ------- Configuration Defaults ------- */
     protected static final String DATABASE_NAME = "mavendb";
-    protected static final String DEFAULT_MYSQL_URL = "jdbc:mysql://localhost:3306/" + DATABASE_NAME;
-    /** Port 3307: see docker/compose-mariadb.yml, so MariaDB and MySQL do not clash. */
-    protected static final String DEFAULT_MARIADB_URL = "jdbc:mariadb://localhost:3307/" + DATABASE_NAME;
-    protected static final String DEFAULT_PSQL_URL = "jdbc:postgresql://localhost:5432/" + DATABASE_NAME;
     protected static final String DEFAULT_SQLITE_URL = "jdbc:sqlite:" + DATABASE_NAME + ".sqlite";
     protected static final String DEFAULT_DUCKDB_URL = "jdbc:duckdb:" + DATABASE_NAME + ".duckdb";
-    protected static final String DEFAULT_OPENSEARCH_URL = "http://localhost:9200";
 
     private static final int MIN_BATCH_SIZE = 100;
     private static final int MAX_BATCH_SIZE = 100_000;
@@ -50,16 +32,10 @@ class ConfigurationManager {
      * A missing, blank, non-numeric or out-of-range value falls back to the default.
      */
     enum IntSetting {
-        MYSQL_BATCH_SIZE("org.mavendb.mysql.batch.size", 50_000, MIN_BATCH_SIZE, MAX_BATCH_SIZE),
-        MARIADB_BATCH_SIZE("org.mavendb.mariadb.batch.size", 50_000, MIN_BATCH_SIZE, MAX_BATCH_SIZE),
-        PSQL_BATCH_SIZE("org.mavendb.psql.batch.size", 50_000, MIN_BATCH_SIZE, MAX_BATCH_SIZE),
         /** For SQLite, 100k and 50k has similar performance. */
         SQLITE_BATCH_SIZE("org.mavendb.sqlite.batch.size", 100_000, MIN_BATCH_SIZE, MAX_BATCH_SIZE),
         DUCKDB_BATCH_SIZE("org.mavendb.duckdb.batch.size", 100_000, MIN_BATCH_SIZE, MAX_BATCH_SIZE),
-        MONGODB_BATCH_SIZE("org.mavendb.mongodb.batch.size", 20_000, MIN_BATCH_SIZE, MAX_BATCH_SIZE),
-        /** 10k documents is a bulk request of about 13 MB, within the 5-15 MB OpenSearch recommends. */
-        OPENSEARCH_BATCH_SIZE("org.mavendb.opensearch.batch.size", 10_000, MIN_BATCH_SIZE, MAX_BATCH_SIZE),
-        /** Maximum concurrent writer threads; 4 gives good throughput without overwhelming the database. */
+        /** Maximum concurrent writer threads (DuckDB; SQLite always uses 1). */
         THREAD_POOL_SIZE("org.mavendb.thread.pool.size", 4, 2, 64);
 
         final String key;
@@ -77,45 +53,12 @@ class ConfigurationManager {
 
     private final Properties config;
 
-    protected final Properties mysqlConnectionProps = new Properties();
-    protected final Properties mariadbConnectionProps = new Properties();
-    protected final Properties psqlConnectionProps = new Properties();
     protected final Properties sqliteConnectionProps = new Properties();
     protected final Properties duckdbConnectionProps = new Properties();
 
     /** Parsed and validated integer settings, filled once in the constructor. */
     private final Map<IntSetting, Integer> intSettings = new EnumMap<>(IntSetting.class);
 
-
-    /**
-     * Get database user from configuration with logging for blank values.
-     *
-     * @param configKey Configuration property key
-     * @return Database user name or empty string if not configured
-     */
-    private String getDatabaseUser(String configKey) {
-        String user = config.getProperty(configKey);
-        if (user == null || user.isBlank()) {
-            LOG.log(Level.WARNING, "{0} user not configured, using empty string", configKey);
-            return "";
-        }
-        return user;
-    }
-
-    /**
-     * Get database password from configuration with logging for blank values.
-     *
-     * @param configKey Configuration property key
-     * @return Database password or empty string if not configured
-     */
-    private String getDatabasePassword(String configKey) {
-        String password = config.getProperty(configKey);
-        if (password == null || password.isBlank()) {
-            LOG.log(Level.WARNING, "{0} password not configured, using empty string", configKey);
-            return "";
-        }
-        return password;
-    }
 
     /**
      * Parse and validate an integer setting from configuration, falling back to its default.
@@ -160,52 +103,21 @@ class ConfigurationManager {
             this.config.putAll(config);
         }
 
-        // Initialize MySQL connection properties with defaults
-        mysqlConnectionProps.setProperty("allowPublicKeyRetrieval", "true");
-        mysqlConnectionProps.setProperty("characterEncoding", "UTF-8");
-        mysqlConnectionProps.setProperty("connectionCollation", "utf8mb4_bin");
-        // Batches are bulk loaded with LOAD DATA LOCAL INFILE, streamed from memory (see DatabaseRepository.storeCopyData).
-        // The driver only honours the in-memory stream with allowLoadLocalInfile=true; allowLoadLocalInfileInPath
-        // ignores it and opens a real file. It lets the server ask for client files: connect only to your own server.
-        // The server side needs --local_infile=1, see docker/compose-mysql.yml.
-        mysqlConnectionProps.setProperty("allowLoadLocalInfile", "true");
-        mysqlConnectionProps.setProperty("useLocalSessionState", "true");
-        mysqlConnectionProps.setProperty("sslMode", "DISABLED");
-
-        mysqlConnectionProps.setProperty("user", this.getDatabaseUser(CONFIG_MYSQL_USER));
-        mysqlConnectionProps.setProperty("password", this.getDatabasePassword(CONFIG_MYSQL_PASSWORD));
-
-        // Initialize MariaDB connection properties (MariaDB Connector/J; utf8mb4 and no TLS are its defaults)
-        // Batches are bulk loaded with LOAD DATA LOCAL INFILE, streamed from memory, as for MySQL.
-        // It lets the server ask for client files: connect only to your own server.
-        // The server side needs --local_infile=1, see docker/compose-mariadb.yml.
-        mariadbConnectionProps.setProperty("allowLocalInfile", "true");
-
-        mariadbConnectionProps.setProperty("user", this.getDatabaseUser(CONFIG_MARIADB_USER));
-        mariadbConnectionProps.setProperty("password", this.getDatabasePassword(CONFIG_MARIADB_PASSWORD));
-
-        // Initialize PSQL connection properties with defaults
-        psqlConnectionProps.setProperty("ssl", "false");
-        psqlConnectionProps.setProperty("synchronous_commit", "off");  // Improve performance by disabling synchronous commit
-
-        psqlConnectionProps.setProperty("user", this.getDatabaseUser(CONFIG_PSQL_USER));
-        psqlConnectionProps.setProperty("password", this.getDatabasePassword(CONFIG_PSQL_PASSWORD));
-
         // Initialize SQLite connection properties with performance optimizations
         //
-        // 8GB (8589934592) slowdown the write performance significantly, so we use 
+        // 8GB (8589934592) slowdown the write performance significantly, so we use
         // 64MB (64000) and 640MB (64000) has the same performance
         // So we use 64MB to save memory
         sqliteConnectionProps.setProperty("cache_size", "-64000");
         // OFF mode is faster than WAL for single-writer scenarios, but can lead to database corruption on crashes, use with caution
         sqliteConnectionProps.setProperty("journal_mode", "OFF");
-        // Enable memory-mapped I/O for faster reads - 1GB (1073741824) and 48GB (51539607552) has the same write performance, while create index is slower for 1GB 
+        // Enable memory-mapped I/O for faster reads - 1GB (1073741824) and 48GB (51539607552) has the same write performance, while create index is slower for 1GB
         sqliteConnectionProps.setProperty("mmap_size", "1073741824");
         //
-        // This is the most important setting for write performance: it controls the size of the database pages. 
-        // Larger page size can significantly improve write performance for large batch inserts, but it also increases memory usage and can lead to fragmentation. 
-        // 64KB is a good balance for our use case, as it provides much better performance than the default 4KB without excessive memory usage. 
-        // 
+        // This is the most important setting for write performance: it controls the size of the database pages.
+        // Larger page size can significantly improve write performance for large batch inserts, but it also increases memory usage and can lead to fragmentation.
+        // 64KB is a good balance for our use case, as it provides much better performance than the default 4KB without excessive memory usage.
+        //
         // Set page size to 64KB for optimal performance: it is faster than the default 4KB for data-refersh.sql: 479 vs 1,311 seconds as of Feb 2026
         // Note: page size must be set before database creation, so it is not configurable at runtime.
         sqliteConnectionProps.setProperty("page_size", "65536");
@@ -246,33 +158,6 @@ class ConfigurationManager {
     }
 
     /**
-     * Get MySQL URL from configuration.
-     *
-     * @return MySQL connection URL
-     */
-    public String getMysqlUrl() {
-        return config.getProperty(CONFIG_MYSQL_URL, DEFAULT_MYSQL_URL);
-    }
-
-    /**
-     * Get MariaDB URL from configuration.
-     *
-     * @return MariaDB connection URL
-     */
-    public String getMariadbUrl() {
-        return config.getProperty(CONFIG_MARIADB_URL, DEFAULT_MARIADB_URL);
-    }
-
-    /**
-     * Get PostgreSQL URL from configuration.
-     *
-     * @return PostgreSQL connection URL
-     */
-    public String getPsqlUrl() {
-        return config.getProperty(CONFIG_PSQL_URL, DEFAULT_PSQL_URL);
-    }
-
-    /**
      * Get SQLite URL from configuration.
      *
      * @return SQLite connection URL
@@ -291,83 +176,6 @@ class ConfigurationManager {
     }
 
     /**
-     * Get MongoDB URL from configuration.
-     *
-     * @return MongoDB connection URL
-     * @throws IllegalArgumentException if MongoDB URL is not configured
-     */
-    public String getMongodbUrl() throws IllegalArgumentException {
-        String mongoUrl = config.getProperty(CONFIG_MONGODB_URL);
-        if (mongoUrl == null || mongoUrl.isBlank()) {
-            throw new IllegalArgumentException("MongoDB URL not configured in properties");
-        }
-        return mongoUrl;
-    }
-
-    /**
-     * Get OpenSearch URL from configuration.
-     *
-     * @return OpenSearch server URL, like {@code http://localhost:9200}
-     */
-    public String getOpensearchUrl() {
-        return config.getProperty(CONFIG_OPENSEARCH_URL, DEFAULT_OPENSEARCH_URL);
-    }
-
-    /**
-     * Get the OpenSearch user; blank (the default) for a server without the security plugin.
-     *
-     * @return OpenSearch user, or empty string
-     */
-    public String getOpensearchUser() {
-        return config.getProperty(CONFIG_OPENSEARCH_USER, "");
-    }
-
-    /**
-     * Get the OpenSearch password.
-     *
-     * @return OpenSearch password, or empty string
-     */
-    public String getOpensearchPassword() {
-        return config.getProperty(CONFIG_OPENSEARCH_PASSWORD, "");
-    }
-
-    /**
-     * Get OpenSearch batch size from configuration.
-     *
-     * @return OpenSearch batch size
-     */
-    public int getOpensearchBatchSize() {
-        return getInt(IntSetting.OPENSEARCH_BATCH_SIZE);
-    }
-
-    /**
-     * Get MySQL batch size from configuration.
-     *
-     * @return MySQL batch size
-     */
-    public int getMysqlBatchSize() {
-        return getInt(IntSetting.MYSQL_BATCH_SIZE);
-    }
-
-    /**
-     * Get MariaDB batch size from configuration.
-     *
-     * @return MariaDB batch size
-     */
-    public int getMariadbBatchSize() {
-        return getInt(IntSetting.MARIADB_BATCH_SIZE);
-    }
-
-    /**
-     * Get PostgreSQL batch size from configuration.
-     *
-     * @return PostgreSQL batch size
-     */
-    public int getPsqlBatchSize() {
-        return getInt(IntSetting.PSQL_BATCH_SIZE);
-    }
-
-    /**
      * Get SQLite batch size from configuration.
      *
      * @return SQLite batch size
@@ -383,14 +191,5 @@ class ConfigurationManager {
      */
     public int getDuckdbBatchSize() {
         return getInt(IntSetting.DUCKDB_BATCH_SIZE);
-    }
-
-    /**
-     * Get MongoDB batch size from configuration.
-     *
-     * @return MongoDB batch size
-     */
-    public int getMongodbBatchSize() {
-        return getInt(IntSetting.MONGODB_BATCH_SIZE);
     }
 }

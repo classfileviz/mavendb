@@ -22,5 +22,4 @@ buildNumber.properties
 dist/
 mavendb-log/
 mavendb-var/
-mysql-data/
 .DS_Store

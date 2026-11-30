@@ -15,7 +15,7 @@ final class AppPaths {
     /** Directory for log files. */
     static final String DIR_LOG = "log";
 
-    /** Directory for database scripts; each database type has a sub folder, like <code>db/mysql</code>. */
+    /** Directory for database scripts; each database type has a sub folder, like <code>db/sqlite</code>. */
     static final String DIR_DB = "db";
 
     private AppPaths() {

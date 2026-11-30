@@ -76,12 +76,6 @@ The diagrams are those of the last site published from `main`.
 
 ![UML of MvnScanner.RawRecord](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/loader/MvnScanner.RawRecord.svg)
 
-### OpenSearchClient
-
-[Source](OpenSearchClient.java) · [Javadoc](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/loader/OpenSearchClient.html)
-
-![UML of OpenSearchClient](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/loader/OpenSearchClient.svg)
-
 ### RunSummary
 
 [Source](RunSummary.java) · [Javadoc](https://classfileviz.github.io/mavendb/apidocs/org/mavendb/loader/RunSummary.html)

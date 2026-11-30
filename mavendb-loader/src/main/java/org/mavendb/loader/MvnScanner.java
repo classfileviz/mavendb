@@ -63,13 +63,6 @@ class MvnScanner {
     private final DatabaseType dbType;
 
     /**
-     * Maven repo Index ID.
-     * The value is the property "nexus.index.id" in nexus-maven-repository-index.properties file.
-     * Example: central.
-     */
-    private String indexId;
-
-    /**
      * Configuration manager for loading settings.
      */
     private ConfigurationManager configMgr;
@@ -110,18 +103,15 @@ class MvnScanner {
     }
 
     /**
-     * One converted batch, ready to write: documents for MongoDB, prepared rows for SQLite and DuckDB,
-     * encoded bytes (the payload) for the others: COPY data for PostgreSQL, MySQL and MariaDB, a bulk body for OpenSearch.
+     * One converted batch, ready to write.
      *
      * @param counter Sequence number of the last record, for logging
-     * @param size Number of records to write
-     * @param documents MongoDB documents, otherwise <code>null</code>
-     * @param rows SQLite and DuckDB rows, otherwise <code>null</code>
-     * @param payload PostgreSQL, MySQL and MariaDB rows in COPY text format, or an OpenSearch {@code _bulk} body,
-     *                otherwise <code>null</code>
+     * @param rows Prepared rows; empty when every record of the batch was skipped
      */
-    private record Batch(long counter, int size, List<Document> documents, List<DatabaseRepository.SqlRow> rows,
-            byte[] payload) {
+    private record Batch(long counter, List<DatabaseRepository.SqlRow> rows) {
+        int size() {
+            return this.rows.size();
+        }
     }
 
     /**
@@ -215,29 +205,19 @@ class MvnScanner {
         summary.putSetting("writers", writers);
         this.writerPermits = new Semaphore(writers);
 
-        this.databaseRepository = switch (this.dbType) {
-            case MYSQL -> new DatabaseRepository(DatabaseType.MYSQL, configMgr.getMysqlUrl(), configMgr.mysqlConnectionProps);
-            case MARIADB -> new DatabaseRepository(DatabaseType.MARIADB, configMgr.getMariadbUrl(), configMgr.mariadbConnectionProps);
-            case PSQL -> new DatabaseRepository(DatabaseType.PSQL, configMgr.getPsqlUrl(), configMgr.psqlConnectionProps);
-            case SQLITE -> new DatabaseRepository(DatabaseType.SQLITE, configMgr.getSqliteUrl(), configMgr.sqliteConnectionProps);
-            case DUCKDB -> new DatabaseRepository(DatabaseType.DUCKDB, configMgr.getDuckdbUrl(), configMgr.duckdbConnectionProps);
-            case MONGODB -> new DatabaseRepository(configMgr.getMongodbUrl());
-            case OPENSEARCH -> new DatabaseRepository(configMgr.getOpensearchUrl(), configMgr.getOpensearchUser(), configMgr.getOpensearchPassword());
-        };
-        summary.setDatabaseUrl(switch (this.dbType) {
-            case MYSQL -> configMgr.getMysqlUrl();
-            case MARIADB -> configMgr.getMariadbUrl();
-            case PSQL -> configMgr.getPsqlUrl();
+        String dbUrl = switch (this.dbType) {
             case SQLITE -> configMgr.getSqliteUrl();
             case DUCKDB -> configMgr.getDuckdbUrl();
-            case MONGODB -> configMgr.getMongodbUrl();
-            case OPENSEARCH -> configMgr.getOpensearchUrl();
+        };
+        this.databaseRepository = new DatabaseRepository(this.dbType, dbUrl, switch (this.dbType) {
+            case SQLITE -> configMgr.sqliteConnectionProps;
+            case DUCKDB -> configMgr.duckdbConnectionProps;
         });
-        if (DatabaseRepository.SUPPORTED_SQL_DB_TYPES.contains(this.dbType)) {
-            long createStart = System.currentTimeMillis();
-            this.databaseRepository.executeSQLScript(DB_CREATE_SQL);
-            summary.putDuration("createSchema", System.currentTimeMillis() - createStart);
-        }
+        summary.setDatabaseUrl(dbUrl);
+
+        long createStart = System.currentTimeMillis();
+        this.databaseRepository.executeSQLScript(DB_CREATE_SQL);
+        summary.putDuration("createSchema", System.currentTimeMillis() - createStart);
 
         try {
             long start = System.currentTimeMillis();
@@ -256,37 +236,23 @@ class MvnScanner {
 
             // Refresh Data
             long refreshStart = System.currentTimeMillis();
-            if (DatabaseRepository.SUPPORTED_SQL_DB_TYPES.contains(this.dbType)) {
-                this.databaseRepository.executeSQLScript(DB_DATA_REFRESH_SQL);
-            } else if (this.dbType == DatabaseType.MONGODB) {
-                this.databaseRepository.createIndexesMongoDB(this.indexId);
-            } else if (this.dbType == DatabaseType.OPENSEARCH) {
-                this.databaseRepository.finishOpenSearch(this.indexId);
-            }
+            this.databaseRepository.executeSQLScript(DB_DATA_REFRESH_SQL);
             summary.putDuration("refresh", System.currentTimeMillis() - refreshStart);
 
             // Rows of the summary tables; gav has the stored record count.
             // Informational only: a failed count must not fail a completed import.
-            if (DatabaseRepository.SUPPORTED_SQL_DB_TYPES.contains(this.dbType)) {
-                for (String table : SUMMARY_TABLES) {
-                    try {
-                        summary.putTableRows(table, this.databaseRepository.countRows(table));
-                    } catch (SQLException e) {
-                        LOG.log(Level.WARNING, "Cannot count the rows of table " + table + " for the run summary", e);
-                    }
-                }
-            } else if (this.dbType == DatabaseType.OPENSEARCH) {
+            for (String table : SUMMARY_TABLES) {
                 try {
-                    summary.putTableRows(DatabaseRepository.openSearchIndexName(this.indexId), this.databaseRepository.countOpenSearch(this.indexId));
-                } catch (IOException e) {
-                    LOG.log(Level.WARNING, "Cannot count the documents of the OpenSearch index for the run summary", e);
+                    summary.putTableRows(table, this.databaseRepository.countRows(table));
+                } catch (SQLException e) {
+                    LOG.log(Level.WARNING, "Cannot count the rows of table " + table + " for the run summary", e);
                 }
             }
 
             // Informational only, like the row counts
             try {
-                summary.setDatabaseSizeBytes(this.databaseRepository.databaseSizeBytes(this.indexId));
-            } catch (SQLException | IOException | RuntimeException e) {
+                summary.setDatabaseSizeBytes(this.databaseRepository.databaseSizeBytes());
+            } catch (SQLException | RuntimeException e) {
                 LOG.log(Level.WARNING, "Cannot get the database size for the run summary", e);
             }
         } finally {
@@ -333,11 +299,6 @@ class MvnScanner {
             WritableResourceHandler local = new PathWritableResourceHandler(tempDir);
             IndexReader indexReader = new IndexReader(local, remote)
         ) {
-            this.indexId = indexReader.getIndexId();
-            if (this.dbType == DatabaseType.OPENSEARCH) {
-                // The index is named after the Maven index id, known only now
-                this.databaseRepository.createIndexOpenSearch(this.indexId);
-            }
             this.summary.putIndex("indexId", indexReader.getIndexId());
             this.summary.setIndexTimestamp(toInstant(indexReader.getPublishedTimestamp()));
             this.summary.putIndex("incremental", indexReader.isIncremental());
@@ -348,13 +309,8 @@ class MvnScanner {
             LOG.log(Level.INFO,"indexRequiredChunkNames=" + indexReader.getChunkNames());
 
             int batchSize = switch (this.dbType) {
-                case MYSQL -> this.configMgr.getMysqlBatchSize();
-                case MARIADB -> this.configMgr.getMariadbBatchSize();
-                case PSQL -> this.configMgr.getPsqlBatchSize();
                 case SQLITE -> this.configMgr.getSqliteBatchSize();
                 case DUCKDB -> this.configMgr.getDuckdbBatchSize();
-                case MONGODB -> this.configMgr.getMongodbBatchSize();
-                case OPENSEARCH -> this.configMgr.getOpensearchBatchSize();
             };
 
             // Conversion is CPU bound; 2-8 threads keep up with the single decoding thread
@@ -431,17 +387,10 @@ class MvnScanner {
         maxLengths.forEach((key, length) -> this.maxLengthTracker.merge(key, length, Integer::max));
 
         if (documents.isEmpty()) {
-            return new Batch(0, 0, null, null, null);
+            return new Batch(0, List.of());
         }
         // Read before preparing SQL rows: that removes fields from the documents
         long counter = documents.getLast().getLong(DatabaseRepository.JSON_FIELD_ID);
-        if (this.dbType == DatabaseType.MONGODB) {
-            return new Batch(counter, documents.size(), documents, null, null);
-        }
-        if (this.dbType == DatabaseType.OPENSEARCH) {
-            // Encode here, on the conversion thread, so the writer only sends bytes
-            return new Batch(counter, documents.size(), null, null, OpenSearchClient.toBulkData(documents));
-        }
 
         List<DatabaseRepository.SqlRow> rows = new ArrayList<>(documents.size());
         try {
@@ -451,11 +400,7 @@ class MvnScanner {
         } catch (SQLException e) {
             throw new IllegalStateException("SQL row preparation failed for records counter=" + counter, e);
         }
-        if (this.dbType == DatabaseType.PSQL || this.dbType == DatabaseType.MYSQL || this.dbType == DatabaseType.MARIADB) {
-            // Encode here, on the conversion thread, so the writer only streams bytes
-            return new Batch(counter, rows.size(), null, null, DatabaseRepository.toCopyData(rows, this.dbType));
-        }
-        return new Batch(counter, rows.size(), null, rows, null);
+        return new Batch(counter, rows);
     }
 
     /**
@@ -535,9 +480,6 @@ class MvnScanner {
             switch (this.dbType) {
                 case SQLITE -> this.databaseRepository.storeSQL(batch.rows(), batch.counter());
                 case DUCKDB -> this.databaseRepository.storeDuckDB(batch.rows(), batch.counter());
-                case MYSQL, MARIADB, PSQL -> this.databaseRepository.storeCopyData(batch.payload(), batch.size(), batch.counter());
-                case MONGODB -> this.databaseRepository.storeMongoDB(batch.documents(), batch.counter(), this.indexId);
-                case OPENSEARCH -> this.databaseRepository.storeOpenSearch(batch.payload(), batch.size(), batch.counter(), this.indexId);
             }
         } finally {
             this.writerPermits.release();

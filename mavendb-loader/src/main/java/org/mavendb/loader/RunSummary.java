@@ -234,6 +234,74 @@ final class RunSummary {
         }
     }
 
+    /**
+     * The database file of this run, from its JDBC URL: {@code jdbc:sqlite:mavendb.sqlite} gives {@code mavendb.sqlite}.
+     *
+     * @return The database file, or null when the URL is not set or names no file
+     */
+    Path databaseFile() {
+        if (this.databaseUrl == null) {
+            return null;
+        }
+        String prefix = "jdbc:" + this.dbType.name().toLowerCase() + ":";
+        if (!this.databaseUrl.startsWith(prefix)) {
+            return null;
+        }
+        String file = this.databaseUrl.substring(prefix.length());
+        int query = file.indexOf('?');
+        if (query >= 0) {
+            file = file.substring(0, query);
+        }
+        return file.isBlank() || file.startsWith(":memory:") ? null : Path.of(file);
+    }
+
+    /**
+     * Facts about the loaded data, published next to the database file and its zip, so people and programs can
+     * check a copy without opening a 26 GB database. One {@code key=value} per line, without escapes: readable by
+     * people, by {@code grep} and by {@link java.util.Properties#load(java.io.Reader)}.
+     *
+     * @return The properties text
+     */
+    String toDataProperties() {
+        Path file = databaseFile();
+        Document build = buildInfo();
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("dbType", this.dbType.name().toLowerCase());
+        props.put("databaseFile", file == null ? null : file.getFileName());
+        props.put("databaseSizeBytes", this.databaseSizeBytes);
+        props.put("indexId", this.index.get("indexId"));
+        props.put("indexTimestamp", this.indexTimestamp);
+        props.put("records", this.recordsStored);
+        this.tableRows.forEach((table, rows) -> props.put("rows." + table, rows));
+        props.put("loadedTime", Instant.now());
+        props.put("loaderVersion", build.get("version"));
+        props.put("loaderGitRevision", build.get("gitRevision"));
+
+        StringBuilder sb = new StringBuilder()
+            .append("# mavendb data, written by mavendb-loader after a successful load").append(System.lineSeparator())
+            .append("# Times are UTC (ISO 8601), sizes in bytes").append(System.lineSeparator());
+        props.forEach((key, value) -> {
+            if (value != null) {
+                sb.append(key).append('=').append(value).append(System.lineSeparator());
+            }
+        });
+        return sb.toString();
+    }
+
+    /**
+     * Write {@link #toDataProperties()}; a failure is logged, never thrown, like {@link #write(Path)}.
+     *
+     * @param file Target properties file
+     */
+    void writeDataProperties(Path file) {
+        try {
+            Files.writeString(file, toDataProperties(), StandardCharsets.UTF_8);
+            LOG.log(Level.INFO, "Data properties: {0}", file);
+        } catch (IOException | RuntimeException e) {
+            LOG.log(Level.WARNING, "Failed to write the data properties " + file, e);
+        }
+    }
+
     /** Version, git revision and build time from the manifest of mavendb-loader.jar; empty when not run from the jar. */
     private static Document buildInfo() {
         Document build = new Document();

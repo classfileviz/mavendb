@@ -1,13 +1,9 @@
 # Maven repository to DB
 
-This application will scan all `maven` repos items and store them to database. Supported database
-- `MongoDB`
-- `OpenSearch`
-- `MySQL`
-- `MariaDB`
-- `PostgreSQL`
-- `SQLite`
-- `DuckDB`
+Loads the Maven Central index into a single-file SQL database, for offline bulk analysis (classfileviz),
+and serves it read-only through [mavendb-api](mavendb-api/). Supported database files:
+- `SQLite`: for mavendb-api and local bulk analysis; the file published every week
+- `DuckDB`: columnar, for analysis
 
 ## Modules
 
@@ -39,70 +35,19 @@ Dependency graphs, from the [javadoc](https://classfileviz.github.io/mavendb/api
 
 ## Prepare Database
 
-### Option: MongoDB
+No database server to set up: both databases are single files, created by the loader.
 
-Execute script [compose-mongodb.sh](mavendb-loader/src/main/resources/docker/compose-mongodb.sh)
-- `./compose-mongodb.sh`
-
-
-### Option: OpenSearch
-
-Execute script [compose-opensearch.sh](mavendb-loader/src/main/resources/docker/compose-opensearch.sh)
-- `./compose-opensearch.sh`
-- A single node without the security plugin: plain HTTP on port `9200`, no login, for local use only
-- OpenSearch Dashboards (query UI) on port `5601`
-- The host needs `vm.max_map_count` of at least `262144`: `sudo sysctl -w vm.max_map_count=262144`
-- The documents go to the index named after the Maven index id (`central`); the mapping is in
-  [db/opensearch/create.json](mavendb-loader/src/main/resources/db/opensearch/create.json)
-
-### Option: MySQL
-
-A Docker Compose file has been configured
-* [compose-mysql.yml](mavendb-loader/src/main/resources/docker/compose-mysql.yml)
-
-Step 1. Config
-- Modify the passwords set in the [.env](mavendb-loader/src/main/resources/docker/.env) file based on security requirements
-- Modify the `innodb_buffer_pool_size` in [docker-compose.yml](docker-compose.yml) based on hardware
-
-Step 2. Start
-- For `Ubuntu`/`Linux` users
-  - [Install Docker](https://docs.docker.com/engine/install/ubuntu/)
-  - Execute script [compose-mysql.sh](mavendb-loader/src/main/resources/docker/compose-mysql.sh)
-    - `./compose-mysql.sh`
-- For MacOS Users
-  - [Install Docker Desktop](https://docs.docker.com/desktop/install/mac-install/)
-  - Execute script [compose-mysql.sh](mavendb-loader/src/main/resources/docker/compose-mysql.sh)
-    - `./compose-mysql.sh`
-- For Windows Users
-  - [Install Docker Desktop](https://docs.docker.com/desktop/install/windows-install/)
-  - Make sure the [docker memory resource limit](https://stackoverflow.com/questions/43460770/docker-windows-container-memory-limit) is bigger than the MySQL `innodb_buffer_pool_size`
-    - Example: on a 64GB RM Windows laptop, set `--innodb_buffer_pool_size=24G` will work for maven central scan
-  - Execute script [compose-mysql.ps1](mavendb-loader/src/main/resources/docker/compose-mysql.ps1)
-    - `powershell -ExecutionPolicy Bypass -File .\compose-mysql.ps1`
-
-### Option: MariaDB
-
-Execute script [compose-mariadb.sh](mavendb-loader/src/main/resources/docker/compose-mariadb.sh)
-- `./compose-mariadb.sh`
-- It listens on port `3307`, so it can run next to MySQL on `3306`
-- Modify the `innodb_buffer_pool_size` in [compose-mariadb.yml](mavendb-loader/src/main/resources/docker/compose-mariadb.yml) based on hardware
-
-### Option: PSQL
-
-Execute script [compose-psql.sh](mavendb-loader/src/main/resources/docker/compose-psql.sh)
-- `./compose-psql.sh`
-
-### Option: SQLite
+### SQLite
 
 No setup required! SQLite stores everything in a single file.
 
-- Default database file: `mavendb.sqlite` (created in the current directory)
+- Default database file: `mavendb.sqlite` (created in the current directory; `run.sh` deletes the previous one first)
 - Configure the path in [config.properties](mavendb-loader/src/main/resources/etc/config.properties):
   ```properties
   org.mavendb.sqlite.url=jdbc:sqlite:/path/to/mavendb.sqlite
   ```
 
-### Option: DuckDB
+### DuckDB
 
 No setup required! DuckDB is an embedded analytical database: like SQLite, everything is in a single file.
 
@@ -177,19 +122,43 @@ How to Run the Tool
 * Come to the `bin` folder, run either of the following commands
 
 ```sh
-bin $ ./run.sh file:///home/<username>/develop/mavencentral/repo.maven.apache.org/maven2/.index/ mongodb
-bin $ ./run.sh file:///home/<username>/develop/mavencentral/repo.maven.apache.org/maven2/.index/ opensearch
-bin $ ./run.sh file:///home/<username>/develop/mavencentral/repo.maven.apache.org/maven2/.index/ mysql
-bin $ ./run.sh file:///home/<username>/develop/mavencentral/repo.maven.apache.org/maven2/.index/ mariadb
-bin $ ./run.sh file:///home/<username>/develop/mavencentral/repo.maven.apache.org/maven2/.index/ psql
 bin $ ./run.sh file:///home/<username>/develop/mavencentral/repo.maven.apache.org/maven2/.index/ sqlite
 bin $ ./run.sh file:///home/<username>/develop/mavencentral/repo.maven.apache.org/maven2/.index/ duckdb
 ```
 
-How to run for all DB
+How to run for both
 
 ```sh
 bin $ ./pipeline.sh
+```
+
+After a successful load, `run.sh` writes to the `var` folder:
+
+| File | What it is |
+|---|---|
+| `mavendb.sqlite.zip` | The database file, zipped |
+| `mavendb.sqlite.zip.sha256` | SHA-256 of the zip: `sha256sum -c mavendb.sqlite.zip.sha256` |
+| `mavendb.sqlite.properties` | The facts of the load, plus the zip's size and SHA-256: check a copy without downloading it |
+
+The same for DuckDB, named `mavendb.duckdb.*`. A sample `mavendb.sqlite.properties` (illustrative values):
+
+```properties
+# mavendb data, written by mavendb-loader after a successful load
+# Times are UTC (ISO 8601), sizes in bytes
+dbType=sqlite
+databaseFile=mavendb.sqlite
+databaseSizeBytes=55834574848
+indexId=central
+indexTimestamp=2026-10-22T10:15:30Z
+records=115697725
+rows.g=...
+rows.ga=...
+loadedTime=2026-11-15T21:30:00Z
+loaderVersion=6.0
+loaderGitRevision=...
+zipFile=mavendb.sqlite.zip
+zipSizeBytes=8482560000
+zipSha256=...
 ```
 
 ## Metadata API (mavendb-api)
@@ -230,105 +199,43 @@ for example `--mavendb.api.rate-limit.per-client-per-minute=120` or `MAVENDB_API
 
 The API listens on `127.0.0.1:8080`, for a reverse proxy on the same host that terminates HTTPS;
 it takes the client IP from `X-Forwarded-For` of that proxy, so the rate limit applies per real client.
-The nginx site, the systemd unit and the install steps are in [mavendb-api/deploy](mavendb-api/deploy/README.md).
+The Apache proxy settings, the systemd unit and the install steps are in [mavendb-api/deploy](mavendb-api/deploy/README.md).
 
 ## Exeuction Time
 
 The following is the currrent execution time.
 - Since maven central artifacts is keep improving, so the runtime will be longer and longer
 
-|  Time    | artifacts count  | Runtime     | DB Type | Notes                                 |
-|----------|-----------------:|------------:|---------|---------------------------------------|
-| Sep 2023 |    `44,758,974`  |  `5.6` hour | MySQL   | innodb_buffer_pool_size=40G
-| Jul 2025 |    `76,619,430`  | `19.1` hour | MySQL   | innodb_buffer_pool_size=100G
-| Aug 2025 |    `76,638,341`  | `18.8` hour | MySQL   | `61,164,426` + `6,608,605`
-
 Feb 2026 - `89,587,849` artifacts
 
 | DB Type | Runtime     | Notes                                 |
 |---------|------------:|---------------------------------------|
-| MySQL   |  `1.7` hour | `4,061,407` + `1,980,766`, 50k batch
-| PSQL    |   `37` min  | `1,347,975` + `882,647`, 50k batch
-| Mongodb | `26.6` min  | `1,169,402` + `428,064`
 | SQLite  | `40.2` min  | `1,317,668` + `479,457`, 50k batch
-
 
 Nov 2026 - `115,697,728` artifacts
 - Baseline
 
 | DB Type | Runtime     | Notes                                 |
 |---------|------------:|---------------------------------------|
-| MySQL   |  `2.0` hour | `6,214,297` + `1,131,991`
-| PSQL    | `38.4` min  | `1,401,990` + `904,862`
-| Mongodb | `26.6` min  | `1,242,975` + `353,517`
 | SQLite  | `30.3` min  | `1,338,312` + `482,009`, 100k batch
 
 - Full pipeline run with database sizes, 15 Nov 2026 (`mavendb-loader 6.0`, `4d1dc9c`, Java 25, 64 CPUs, 32G heap, 8 converters)
   - Index timestamp `2026-10-22`; `115,697,725` stored, `3` skipped
   - Runtime notes: import ms + refresh ms, writers x batch size
   - DB size: what the database reports for the `mavendb` data, tables and indexes (`database.sizeGiB` in the run summary `log/*.json`)
-  - On disk: the docker volume of the container, or the database file (`log/db-size.txt`); includes redo / WAL logs and system data
+  - On disk: the database file (`log/db-size.txt`)
   - Export: the file `bin/run.sh` writes to `var/` after the load
 
 | DB Type    | Runtime     | Notes                          | DB size      | On disk      | Export                               |
 |------------|------------:|--------------------------------|-------------:|-------------:|--------------------------------------|
-| MySQL      | `24.6` min  | `785,153+689,346`, 4 x 50k     | `39.7` GiB   | `57.8` GiB   | `3.7` GiB `mavendb-mysql.sql.gz`     |
-| MariaDB    | `26.2` min  | `814,317+757,397`, 4 x 50k     | `56.7` GiB   | `65.1` GiB   | `3.7` GiB `mavendb-mariadb.sql.gz`   |
-| PSQL       | `19.2` min  | `768,490+383,581`, 4 x 50k     | `45.1` GiB   | `45.2` GiB   | `3.8` GiB `mavendb-psql.sql.gz`      |
-| Mongodb    | `17.1` min  | `689,386+339,432`, 4 x 20k     | `12.3` GiB   | `12.5` GiB   | `4.1` GiB `mavendb-mongo.archive.gz` |
-| OpenSearch | `19.4` min  | `1,141,584+21,611`, 4 x 10k    | `24.9` GiB   | `21.4` GiB   | `21.4` GiB `mavendb-opensearch-snapshot.tar` (not compressed) |
 | SQLite     | `22.5` min  | `828,297+520,170`, 1 x 100k    | `52.0` GiB   | `52.0` GiB   | `7.9` GiB `mavendb.sqlite.zip`       |
 | DuckDB     | `11.8` min  | `705,700+3,056`, 4 x 100k      | `10.0` GiB   | `10.0` GiB   | `2.2` GiB `mavendb.duckdb.zip`       |
 
 - Notes on size
-  - The row stores (MySQL, MariaDB, PSQL, SQLite) take `45` to `65` GiB; MongoDB (WiredTiger, compressed) and DuckDB (columnar, compressed) about `10` to `12` GiB
-  - Every compressed export is `2` to `8` GiB: the size to download or upload, for example to the `mavendb-api` server
-  - MySQL and MariaDB report the size from table statistics, an estimate of the used pages: the `.ibd` files also hold
-    free space left by the index builds, plus redo, undo and the system tablespace, hence `39.7` GiB reported for `57.8` GiB on disk
-  - MySQL DB size is from a second MySQL run the same evening, after a fix to the size query (`25.7` min, `57.9` GiB on disk)
+  - SQLite, a row store, takes `52` GiB; DuckDB, columnar and compressed, `10` GiB
+  - The zipped files are `8` and `2` GiB: the size to download or upload, for example to the `mavendb-api` server
   - SQLite refresh is `150` s longer than before: the index `idx_gav_sha1` for `mavendb-api`
-
-## Access
-
-### Mongo Express
-
-Local Mongo Express: [http://localhost:8081/](http://localhost:8081/)
-- Username: `root`
-- Password: use the password in [.env](mavendb-loader/src/main/resources/docker/.env) file
-
-
-### MySQL
-
-Access via DB Adminer: [http://localhost:10191/](http://localhost:10191/)
-- Username: `mavendbadmin`, as defined in [.env](mavendb-loader/src/main/resources/docker/.env) file
-- Password: use the password in [.env](mavendb-loader/src/main/resources/docker/.env) file
-
-Access via REST API
-- Rest API user guide see [php-crud-api#treeql](https://github.com/mevdschee/php-crud-api#treeql-a-pragmatic-graphql)
-- Sample: [http://localhost:2080/api.php/records/gav?filter=group_id,eq,org.apache.commons&filter=artifact_id,eq,commons-lang3&size=10](http://localhost:2080/api.php/records/gav?filter=group_id,eq,org.apache.commons&filter=artifact_id,eq,commons-lang3&size=10)
-  - `group_id`: `org.apache.commons`
-  - `artifact_id`: `commons-lang3`
-
-
-Access via Docker Shell
-
-- Come into Container
-```
-host $ sudo docker compose exec -it mavendb-mysql bash
-```
-
-- Login to MySQL, use the password defined in [.env](mavendb-loader/src/main/resources/docker/.env) file
-```
-container bash-5.1# mysql -p
-```
-
-
-### PSQL
-
-Access via DB Adminer: [http://localhost:10192/](http://localhost:10192/)
-- Username: `root`
-- Password: use the password in [.env](mavendb-loader/src/main/resources/docker/.env) file
-
+- Measurements of MySQL, MariaDB, PostgreSQL, MongoDB and OpenSearch, supported until Nov 2026, are in the git history of this file
 
 ## Internal Only
 
