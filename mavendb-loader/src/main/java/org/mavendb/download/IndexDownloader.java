@@ -5,7 +5,7 @@ import module java.logging;
 import module java.net.http;
 
 /// Downloads a Maven repository index into a local folder: the two files the loader reads,
-/// [#INDEX_PROPERTIES] and [#INDEX_GZ].
+/// [#INDEX_PROPERTIES] and [#INDEX_GZ], plus [#SOURCE_PROPERTIES], the server URL they came from.
 ///
 /// - **No download when nothing changed:** the small properties file comes first. When its [#TIMESTAMP_KEY] is the
 ///   local copy's, the local `.gz` is the server's file, and the `.gz` (3.4 GB in Nov 2026) is not downloaded.
@@ -29,6 +29,13 @@ public final class IndexDownloader implements AutoCloseable {
 
     /// Publish time of the index, in [#INDEX_PROPERTIES].
     public static final String TIMESTAMP_KEY = "nexus.index.timestamp";
+
+    /// Written by the downloader next to the index: the URL it was downloaded from, so a load of the local copy
+    /// can tell which server the data is from.
+    public static final String SOURCE_PROPERTIES = "mavendb-index-source.properties";
+
+    /// The server folder URL of the index, in [#SOURCE_PROPERTIES].
+    public static final String URL_KEY = "indexUrl";
 
     /// Suffix of a file being written.
     static final String PART = ".part";
@@ -102,6 +109,10 @@ public final class IndexDownloader implements AutoCloseable {
             return this.dir.resolve(INDEX_PROPERTIES);
         }
 
+        Path source() {
+            return this.dir.resolve(SOURCE_PROPERTIES);
+        }
+
         /// The file next to `file` that is written first, then renamed to `file`.
         static Path part(Path file) {
             return file.resolveSibling(file.getFileName() + PART);
@@ -173,6 +184,43 @@ public final class IndexDownloader implements AutoCloseable {
         return folder;
     }
 
+    /// The server URL an index folder holds the index of.
+    ///
+    /// @param indexFolder Folder URI of an index, as the loader reads it
+    /// @return For a local folder, the URL in its [#SOURCE_PROPERTIES], empty when it has none (not downloaded by
+    ///         `--download`, or by an older version); for any other folder, the folder itself
+    public static Optional<URI> sourceUrl(URI indexFolder) {
+        if (!"file".equalsIgnoreCase(indexFolder.getScheme())) {
+            return Optional.of(indexFolder);
+        }
+        Path file = Path.of(indexFolder).resolve(SOURCE_PROPERTIES);
+        if (!Files.isRegularFile(file)) {
+            return Optional.empty();
+        }
+        Properties p = new Properties();
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            p.load(reader);
+        } catch (IOException | IllegalArgumentException e) {
+            LOG.log(Level.WARNING, "Cannot read " + file, e);
+            return Optional.empty();
+        }
+        String url = p.getProperty(URL_KEY);
+        try {
+            return url == null || url.isBlank() ? Optional.empty() : Optional.of(new URI(url.strip()));
+        } catch (URISyntaxException e) {
+            LOG.log(Level.WARNING, "Invalid " + URL_KEY + " in " + file, e);
+            return Optional.empty();
+        }
+    }
+
+    /// Record [#baseUrl] in [#SOURCE_PROPERTIES], replacing the file at once.
+    private void writeSource() throws IOException {
+        String text = "# The index in this folder was downloaded from\n" + URL_KEY + "=" + this.baseUrl + "\n";
+        Path part = LocalIndex.part(this.local.source());
+        Files.writeString(part, text, StandardCharsets.UTF_8);
+        Files.move(part, this.local.source(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    }
+
     /// A URL segment as a folder name on every platform: the characters Windows does not allow become `_`.
     private static String safeName(String segment) {
         return segment.replaceAll("[<>:\"\\\\|?*\\x00-\\x1F]", "_");
@@ -193,6 +241,8 @@ public final class IndexDownloader implements AutoCloseable {
 
         if (this.local.timestamp().filter(remoteTimestamp::equals).isPresent()) {
             LOG.log(Level.INFO, "The index in {0} is the published one, nothing to download", this.local.dir());
+            // Also for a copy downloaded before the source was recorded
+            writeSource();
             return new UpToDate(remoteTimestamp);
         }
 
@@ -208,6 +258,7 @@ public final class IndexDownloader implements AutoCloseable {
             Files.deleteIfExists(gzPart);
         }
 
+        writeSource();
         // Last: a properties file with the new timestamp says the .gz next to it is complete
         Path propsPart = LocalIndex.part(this.local.properties());
         Files.write(propsPart, remoteProps);

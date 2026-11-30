@@ -9,7 +9,7 @@
 #   ./download.sh && ./run.sh sqlite
 #   ./run.sh file:///path/to/central-index/repo.maven.apache.org/maven2/.index/ duckdb
 #
-# Output, in ../var:
+# Output, in ../var/<host>[_<port>], the host (and port) of the index URL (indexUrl in the loader's properties), like ../var/repo.maven.apache.org:
 #   mavendb.<db_type>.zip             The database file, zipped
 #   mavendb.<db_type>.zip.sha256      Its SHA-256, check with: sha256sum -c mavendb.<db_type>.zip.sha256
 #   mavendb.<db_type>.properties      The facts of the load (index date, record and row counts, sizes)
@@ -97,9 +97,20 @@ if [ ! -f "$DB_FILE.properties" ]; then
   exit 1
 fi
 
+# One folder per index server, so the databases of several servers (Maven Central, a company repository, ...) never mix.
+# Named like the index download folder: the host, plus _<port> when the URL has one (':' is not allowed in Windows file names).
+# indexUrl is missing when the index folder was not written by download.sh: then the files go to ../var itself.
+INDEX_HOST=$(sed -n 's/^indexUrl=//p' "$DB_FILE.properties" | sed -e 's#^[A-Za-z][A-Za-z0-9+.-]*://##' -e 's#^[^@/]*@##' -e 's#/.*##' -e 's#:#_#')
+if [ -n "$INDEX_HOST" ]; then
+  VAR_DIR="../var/$INDEX_HOST"
+else
+  VAR_DIR=../var
+  echo "$(timestamp) No indexUrl in $DB_FILE.properties: packaging into $VAR_DIR"
+fi
+mkdir -p "$VAR_DIR" || exit 1
+
 # Package under temporary names, then rename: a half-written file is never taken for a finished one.
 # zip adds to an existing archive, so the temporary zip is removed first.
-VAR_DIR=../var
 ZIP="$DB_FILE.zip"
 rm -f "$VAR_DIR/$ZIP.tmp"
 zip "$VAR_DIR/$ZIP.tmp" "$DB_FILE" || exit 1

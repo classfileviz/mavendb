@@ -123,6 +123,15 @@ class IndexDownloaderTest {
         assertArrayEquals(this.gz, Files.readAllBytes(gzFile()));
         assertArrayEquals(this.properties, Files.readAllBytes(propertiesFile()));
         assertFalse(Files.exists(partFile()));
+        assertEquals(Optional.of(this.baseUrl), IndexDownloader.sourceUrl(this.dir.toUri()));
+    }
+
+    @Test
+    @DisplayName("The source URL: recorded for a local folder, the folder itself for a server")
+    void testSourceUrl() throws Exception {
+        assertEquals(Optional.empty(), IndexDownloader.sourceUrl(this.dir.toUri()), "not downloaded");
+        URI server = URI.create("https://repo.maven.apache.org/maven2/.index/");
+        assertEquals(Optional.of(server), IndexDownloader.sourceUrl(server));
     }
 
     @Test
@@ -130,9 +139,12 @@ class IndexDownloaderTest {
     void testUpToDate() throws Exception {
         downloader().download();
         this.requests.clear();
+        // A copy downloaded before the source URL was recorded
+        Files.delete(this.dir.resolve(IndexDownloader.SOURCE_PROPERTIES));
 
         assertEquals(new IndexDownloader.UpToDate("20261128110722.000 +0000"), downloader().download());
         assertEquals(List.of(IndexDownloader.INDEX_PROPERTIES), this.requests);
+        assertEquals(Optional.of(this.baseUrl), IndexDownloader.sourceUrl(this.dir.toUri()), "recorded for an older copy too");
     }
 
     @Test

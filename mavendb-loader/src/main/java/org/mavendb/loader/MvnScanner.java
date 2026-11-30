@@ -31,6 +31,7 @@ import org.apache.maven.index.reader.WritableResourceHandler;
 import org.apache.maven.index.reader.resource.PathWritableResourceHandler;
 import org.apache.maven.index.reader.resource.UriResourceHandler;
 import org.bson.Document;
+import org.mavendb.download.IndexDownloader;
 
 /**
  * Scan all artifacts in maven repository.
@@ -300,6 +301,7 @@ class MvnScanner {
             IndexReader indexReader = new IndexReader(local, remote)
         ) {
             this.summary.putIndex("indexId", indexReader.getIndexId());
+            IndexDownloader.sourceUrl(this.indexFolder).ifPresent(url -> this.summary.putIndex("indexUrl", url.toString()));
             this.summary.setIndexTimestamp(toInstant(indexReader.getPublishedTimestamp()));
             this.summary.putIndex("incremental", indexReader.isIncremental());
             this.summary.putIndex("chunks", indexReader.getChunkNames().size());

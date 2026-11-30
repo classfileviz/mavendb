@@ -91,6 +91,7 @@ class RunSummaryTest {
         summary.setDatabaseUrl("jdbc:sqlite:/data/mavendb.sqlite");
         summary.setDatabaseSizeBytes(26_000_000_000L);
         summary.putIndex("indexId", "central");
+        summary.putIndex("indexUrl", "https://repo.maven.apache.org/maven2/.index/");
         Instant published = Instant.parse("2026-11-22T10:15:30Z");
         summary.setIndexTimestamp(published);
         summary.setRecords(1_003, 1_000);
@@ -108,6 +109,7 @@ class RunSummaryTest {
         assertEquals("mavendb.sqlite", props.getProperty("databaseFile"));
         assertEquals("26000000000", props.getProperty("databaseSizeBytes"));
         assertEquals("central", props.getProperty("indexId"));
+        assertEquals("https://repo.maven.apache.org/maven2/.index/", props.getProperty("indexUrl"));
         assertEquals(published, Instant.parse(props.getProperty("indexTimestamp")));
         assertEquals("1000", props.getProperty("records"));
         assertEquals("10", props.getProperty("rows.g"));
