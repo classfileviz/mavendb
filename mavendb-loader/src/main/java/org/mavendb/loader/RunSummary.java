@@ -91,7 +91,7 @@ final class RunSummary {
         this.databaseUrl = maskUrl(url);
     }
 
-    /** Index metadata, as reported by the index reader, like {@code indexId} and {@code lastPublished}. */
+    /** Index metadata, as reported by the index reader, like {@code indexId}, {@code indexUrl} and {@code lastPublished}. */
     void putIndex(String key, Object value) {
         this.index.put(key, value);
     }
@@ -270,6 +270,7 @@ final class RunSummary {
         props.put("databaseFile", file == null ? null : file.getFileName());
         props.put("databaseSizeBytes", this.databaseSizeBytes);
         props.put("indexId", this.index.get("indexId"));
+        props.put("indexUrl", this.index.get("indexUrl"));
         props.put("indexTimestamp", this.indexTimestamp);
         props.put("records", this.recordsStored);
         this.tableRows.forEach((table, rows) -> props.put("rows." + table, rows));

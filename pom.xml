@@ -32,7 +32,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <buildnumber-maven-plugin.version>3.4.0</buildnumber-maven-plugin.version><!-- https://mvnrepository.com/artifact/org.codehaus.mojo/buildnumber-maven-plugin -->
-        <checkstyle.version>14.4.0</checkstyle.version><!-- https://mvnrepository.com/artifact/com.puppycrawl.tools/checkstyle -->
+        <checkstyle.version>14.5.0</checkstyle.version><!-- https://mvnrepository.com/artifact/com.puppycrawl.tools/checkstyle -->
         <git-commit-id-maven-plugin.version>10.0.1</git-commit-id-maven-plugin.version><!-- https://mvnrepository.com/artifact/io.github.git-commit-id/git-commit-id-maven-plugin -->
         <maven-assembly-plugin.version>3.8.0</maven-assembly-plugin.version><!-- https://mvnrepository.com/artifact/org.apache.maven.plugins/maven-assembly-plugin -->
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version><!-- https://mvnrepository.com/artifact/org.apache.maven.plugins/maven-checkstyle-plugin -->
@@ -62,6 +62,7 @@
         <spring-boot.version>4.2.0</spring-boot.version><!-- https://mvnrepository.com/artifact/org.springframework.boot/spring-boot-dependencies -->
         <spotbugs.version>4.10.5</spotbugs.version><!-- https://mvnrepository.com/artifact/com.github.spotbugs/spotbugs -->
         <umldoclet.version>2.3.2</umldoclet.version><!-- https://mvnrepository.com/artifact/nl.talsmasoftware/umldoclet -->
+        <depgraph-maven-plugin.version>4.0.6</depgraph-maven-plugin.version><!-- https://mvnrepository.com/artifact/com.github.ferstl/depgraph-maven-plugin -->
     </properties>
 
     <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false" child.scm.url.inherit.append.path="false">
@@ -125,40 +126,14 @@
                 <groupId>org.duckdb</groupId>
                 <artifactId>duckdb_jdbc</artifactId>
                 <version>${duckdb-jdbc.version}</version>
-                <!-- One jar per platform, instead of the default jar that bundles 4 platforms (about 238 MB uncompressed).
-                     Each platform jar has the same driver classes plus its own native library, named by platform
-                     (libduckdb_java.so_linux_amd64, ...), so several can share the classpath: the driver loads the one
-                     of the running platform. Platforms: linux_amd64, linux_arm64, linux_amd64_musl, linux_arm64_musl,
-                     macos_arm64, macos_amd64, windows_amd64, windows_arm64 -->
-                <classifier>linux_amd64</classifier>
+                <!-- The default jar: the driver plus the native libraries of every platform it is built for
+                     (Linux, macOS, Windows), so the loader runs on any of them. The driver loads the one of the running platform -->
             </dependency>
-            <dependency>
-                <groupId>org.duckdb</groupId>
-                <artifactId>duckdb_jdbc</artifactId>
-                <version>${duckdb-jdbc.version}</version>
-                <classifier>macos_arm64</classifier>
-            </dependency>
-            <!-- The driver classes without native libraries, plus one natives jar per supported OS,
-                 instead of the default jar that bundles 20 native libraries (FreeBSD, Windows, Linux arm/ppc64/riscv64, ...).
-                 The natives jars hold every architecture of their OS: the driver loads the one of the running platform.
-                 Supported platforms: Linux (glibc) x86_64, macOS aarch64 -->
+            <!-- The default jar: the driver plus the native libraries of every platform (Linux, macOS, Windows, FreeBSD, ...) -->
             <dependency>
                 <groupId>org.xerial</groupId>
                 <artifactId>sqlite-jdbc</artifactId>
                 <version>${sqlite-jdbc.version}</version>
-                <classifier>without-natives</classifier>
-            </dependency>
-            <dependency>
-                <groupId>org.xerial</groupId>
-                <artifactId>sqlite-jdbc</artifactId>
-                <version>${sqlite-jdbc.version}</version>
-                <classifier>natives-linux</classifier>
-            </dependency>
-            <dependency>
-                <groupId>org.xerial</groupId>
-                <artifactId>sqlite-jdbc</artifactId>
-                <version>${sqlite-jdbc.version}</version>
-                <classifier>natives-mac</classifier>
             </dependency>
             <dependency>
                 <groupId>org.slf4j</groupId>
@@ -220,9 +195,6 @@
                         <detectLinks>false</detectLinks>
                         <header>Maven DB</header>
                         <show>private</show>
-                        <!-- doc-files generated during the build, such as build.sh's org/mavendb/loader/doc-files/module-graph.svg.
-                             The aggregated javadoc copies the same relative directory of every module -->
-                        <javadocDirectory>${project.build.directory}/javadoc-resources</javadocDirectory>
 
                         <links>
                             <link>https://commons.apache.org/proper/commons-cli/apidocs/</link>
@@ -251,6 +223,37 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-site-plugin</artifactId>
+            </plugin>
+
+            <!-- Dependency graph of all modules, with their 3rd party jars, before the site is built: in the root folder
+                 of the aggregated javadoc, target/site/apidocs/dependency-graph.svg, published as apidocs/dependency-graph.svg.
+                 Needs Graphviz (dot).
+                 https://github.com/ferstl/depgraph-maven-plugin -->
+            <plugin>
+                <groupId>com.github.ferstl</groupId>
+                <artifactId>depgraph-maven-plugin</artifactId>
+                <version>${depgraph-maven-plugin.version}</version>
+                <inherited>false</inherited>
+                <executions>
+                    <execution>
+                        <id>dependency-graph</id>
+                        <phase>pre-site</phase>
+                        <goals>
+                            <goal>aggregate</goal>
+                        </goals>
+                        <configuration>
+                            <scopes>
+                                <scope>compile</scope>
+                                <scope>runtime</scope>
+                            </scopes>
+                            <showGroupIds>true</showGroupIds>
+                            <showVersions>true</showVersions>
+                            <createImage>true</createImage>
+                            <imageFormat>svg</imageFormat>
+                            <outputDirectory>${project.build.directory}/site/apidocs</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

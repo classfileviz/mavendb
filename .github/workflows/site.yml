@@ -33,14 +33,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q graphviz
 
-      # Same order as build.sh: the jar and module graphs are embedded in the javadoc, so it is built before 'site'
-      - name: Compile
-        run: ./mvnw -B -ntp compile
-
-      - name: Dependency graphs
-        run: ./graphs.sh
-
-      # verify: the site shows the test results of this build
+      # verify: the site shows the test results of this build.
+      # 'site' also writes the dependency graph (depgraph-maven-plugin, needs graphviz)
       - name: Build, test and stage the site
         run: ./mvnw -B -ntp verify site site:stage
 
@@ -48,10 +42,7 @@ jobs:
         run: |
           test -f target/staging/index.html
           test -f target/staging/apidocs/index.html
-          test -f target/staging/apidocs/org/mavendb/loader/doc-files/jar-graph.svg
-          test -f target/staging/apidocs/org/mavendb/loader/doc-files/module-graph.svg
-          test -f target/staging/apidocs/org/mavendb/api/doc-files/jar-graph.svg
-          test -f target/staging/apidocs/org/mavendb/api/doc-files/module-graph.svg
+          test -f target/staging/apidocs/dependency-graph.svg
 
       # gh-pages holds only the latest site: one commit, force-pushed, so old sites do not pile up in the history
       - name: Publish to gh-pages
