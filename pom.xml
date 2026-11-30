@@ -225,8 +225,9 @@
                 <artifactId>maven-site-plugin</artifactId>
             </plugin>
 
-            <!-- Dependency graph of all modules, with their 3rd party jars, before the site is built:
-                 target/site/images/dependency-graph.svg, published as images/dependency-graph.svg. Needs Graphviz (dot).
+            <!-- Dependency graph of all modules, with their 3rd party jars, before the site is built: in the root folder
+                 of the aggregated javadoc, target/site/apidocs/dependency-graph.svg, published as apidocs/dependency-graph.svg.
+                 Needs Graphviz (dot).
                  https://github.com/ferstl/depgraph-maven-plugin -->
             <plugin>
                 <groupId>com.github.ferstl</groupId>
@@ -249,7 +250,7 @@
                             <showVersions>true</showVersions>
                             <createImage>true</createImage>
                             <imageFormat>svg</imageFormat>
-                            <outputDirectory>${project.build.directory}/site/images</outputDirectory>
+                            <outputDirectory>${project.build.directory}/site/apidocs</outputDirectory>
                         </configuration>
                     </execution>
                 </executions>

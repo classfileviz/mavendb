@@ -42,7 +42,7 @@ jobs:
         run: |
           test -f target/staging/index.html
           test -f target/staging/apidocs/index.html
-          test -f target/staging/images/dependency-graph.svg
+          test -f target/staging/apidocs/dependency-graph.svg
 
       # gh-pages holds only the latest site: one commit, force-pushed, so old sites do not pile up in the history
       - name: Publish to gh-pages
