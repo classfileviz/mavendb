@@ -1,0 +1,156 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="" lang="">
+<head><meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+<title>RunSummaryTest xref</title>
+<link type="text/css" rel="stylesheet" href="../../../stylesheet.css" />
+</head>
+<body>
+<div id="overview"><a href="../../../../testapidocs/org/mavendb/loader/RunSummaryTest.html">View Javadoc</a></div><pre>
+<a class="jxr_linenumber" name="L1" href="#L1">1</a>   <strong class="jxr_keyword">package</strong> org.mavendb.loader;
+<a class="jxr_linenumber" name="L2" href="#L2">2</a>   
+<a class="jxr_linenumber" name="L3" href="#L3">3</a>   <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertEquals;
+<a class="jxr_linenumber" name="L4" href="#L4">4</a>   <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertFalse;
+<a class="jxr_linenumber" name="L5" href="#L5">5</a>   <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertNull;
+<a class="jxr_linenumber" name="L6" href="#L6">6</a>   <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertTrue;
+<a class="jxr_linenumber" name="L7" href="#L7">7</a>   
+<a class="jxr_linenumber" name="L8" href="#L8">8</a>   <strong class="jxr_keyword">import</strong> java.io.StringReader;
+<a class="jxr_linenumber" name="L9" href="#L9">9</a>   <strong class="jxr_keyword">import</strong> java.nio.file.Files;
+<a class="jxr_linenumber" name="L10" href="#L10">10</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Path;
+<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> java.time.Instant;
+<a class="jxr_linenumber" name="L12" href="#L12">12</a>  <strong class="jxr_keyword">import</strong> java.time.temporal.ChronoUnit;
+<a class="jxr_linenumber" name="L13" href="#L13">13</a>  <strong class="jxr_keyword">import</strong> java.util.List;
+<a class="jxr_linenumber" name="L14" href="#L14">14</a>  <strong class="jxr_keyword">import</strong> java.util.Map;
+<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> java.util.Properties;
+<a class="jxr_linenumber" name="L16" href="#L16">16</a>  
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>  <strong class="jxr_keyword">import</strong> org.bson.Document;
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.DisplayName;
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.Test;
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.io.TempDir;
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>  
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <em class="jxr_javadoccomment"> * Unit tests for {@link RunSummary}.</em>
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <em class="jxr_javadoccomment"> */</em>
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>  @DisplayName(<span class="jxr_string">"Run summary Tests"</span>)
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>  <strong class="jxr_keyword">class</strong> <a name="RunSummaryTest" href="../../../org/mavendb/loader/RunSummaryTest.html#RunSummaryTest">RunSummaryTest</a> {
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>  
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>      @TempDir
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>      Path tempDir;
+<a class="jxr_linenumber" name="L30" href="#L30">30</a>  
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>      @Test
+<a class="jxr_linenumber" name="L32" href="#L32">32</a>      @DisplayName(<span class="jxr_string">"Credentials are masked in connection URLs"</span>)
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>      <strong class="jxr_keyword">void</strong> testMaskUrl() {
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>          assertEquals(<span class="jxr_string">"mongodb://***@localhost:27017/admin"</span>, RunSummary.maskUrl(<span class="jxr_string">"mongodb://root:secret@localhost:27017/admin"</span>));
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>          assertEquals(<span class="jxr_string">"jdbc:mysql://h:3306/db?user=a&amp;password=***&amp;x=1"</span>, RunSummary.maskUrl(<span class="jxr_string">"jdbc:mysql://h:3306/db?user=a&amp;password=secret&amp;x=1"</span>));
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>          assertEquals(<span class="jxr_string">"jdbc:duckdb:mavendb.duckdb"</span>, RunSummary.maskUrl(<span class="jxr_string">"jdbc:duckdb:mavendb.duckdb"</span>));
+<a class="jxr_linenumber" name="L37" href="#L37">37</a>          assertNull(RunSummary.maskUrl(<strong class="jxr_keyword">null</strong>));
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>      }
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>  
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>      @Test
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>      @DisplayName(<span class="jxr_string">"A successful run has durations, record counts and throughput"</span>)
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>      <strong class="jxr_keyword">void</strong> testSuccess() <strong class="jxr_keyword">throws</strong> Exception {
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>          RunSummary summary = <strong class="jxr_keyword">new</strong> RunSummary(DatabaseType.SQLITE, <span class="jxr_string">"file:///index/"</span>, <span class="jxr_string">"20261114.120000-sqlite.log"</span>);
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>          summary.setDatabaseUrl(<span class="jxr_string">"jdbc:sqlite:mavendb.sqlite"</span>);
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>          summary.setDatabaseSizeBytes(3L * 1024 * 1024 * 1024 / 2);
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>          summary.putDuration(<span class="jxr_string">"createSchema"</span>, 65);
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>          summary.putDuration(<span class="jxr_string">"import"</span>, 2_000);
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>          summary.putDuration(<span class="jxr_string">"refresh"</span>, 1_000);
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>          summary.setRecords(1_003, 1_000);
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>          summary.putTableRows(<span class="jxr_string">"g"</span>, 10);
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>          summary.putSetting(<span class="jxr_string">"batchSize"</span>, 50_000);
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>          summary.setMaxFieldLengths(Map.of(<span class="jxr_string">"version"</span>, 145));
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>          Instant published = Instant.now().minus(36, ChronoUnit.HOURS);
+<a class="jxr_linenumber" name="L54" href="#L54">54</a>          summary.setIndexTimestamp(published);
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>          summary.addIndexChunk(<span class="jxr_string">"nexus-maven-repository-index.gz"</span>, 1, published);
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>          summary.succeeded();
+<a class="jxr_linenumber" name="L57" href="#L57">57</a>  
+<a class="jxr_linenumber" name="L58" href="#L58">58</a>          Path file = <strong class="jxr_keyword">this</strong>.tempDir.resolve(<span class="jxr_string">"run.json"</span>);
+<a class="jxr_linenumber" name="L59" href="#L59">59</a>          summary.write(file);
+<a class="jxr_linenumber" name="L60" href="#L60">60</a>          Document doc = Document.parse(Files.readString(file));
+<a class="jxr_linenumber" name="L61" href="#L61">61</a>  
+<a class="jxr_linenumber" name="L62" href="#L62">62</a>          assertEquals(<span class="jxr_string">"SUCCESS"</span>, doc.getString(<span class="jxr_string">"status"</span>));
+<a class="jxr_linenumber" name="L63" href="#L63">63</a>          assertFalse(doc.containsKey(<span class="jxr_string">"error"</span>));
+<a class="jxr_linenumber" name="L64" href="#L64">64</a>          assertEquals(<span class="jxr_string">"sqlite"</span>, doc.getString(<span class="jxr_string">"dbType"</span>));
+<a class="jxr_linenumber" name="L65" href="#L65">65</a>          Document durations = doc.get(<span class="jxr_string">"durationsMs"</span>, Document.<strong class="jxr_keyword">class</strong>);
+<a class="jxr_linenumber" name="L66" href="#L66">66</a>          assertTrue(durations.containsKey(<span class="jxr_string">"total"</span>));
+<a class="jxr_linenumber" name="L67" href="#L67">67</a>          assertEquals(2_000, durations.get(<span class="jxr_string">"import"</span>, Number.<strong class="jxr_keyword">class</strong>).longValue());
+<a class="jxr_linenumber" name="L68" href="#L68">68</a>          Document records = doc.get(<span class="jxr_string">"records"</span>, Document.<strong class="jxr_keyword">class</strong>);
+<a class="jxr_linenumber" name="L69" href="#L69">69</a>          assertEquals(1_000, records.get(<span class="jxr_string">"stored"</span>, Number.<strong class="jxr_keyword">class</strong>).longValue());
+<a class="jxr_linenumber" name="L70" href="#L70">70</a>          assertEquals(3, records.get(<span class="jxr_string">"skipped"</span>, Number.<strong class="jxr_keyword">class</strong>).longValue());
+<a class="jxr_linenumber" name="L71" href="#L71">71</a>          assertEquals(500, records.get(<span class="jxr_string">"importPerSecond"</span>, Number.<strong class="jxr_keyword">class</strong>).longValue());
+<a class="jxr_linenumber" name="L72" href="#L72">72</a>          assertEquals(10, doc.get(<span class="jxr_string">"tableRows"</span>, Document.<strong class="jxr_keyword">class</strong>).get(<span class="jxr_string">"g"</span>, Number.<strong class="jxr_keyword">class</strong>).longValue());
+<a class="jxr_linenumber" name="L73" href="#L73">73</a>          assertEquals(145, doc.get(<span class="jxr_string">"maxFieldLengths"</span>, Document.<strong class="jxr_keyword">class</strong>).get(<span class="jxr_string">"version"</span>, Number.<strong class="jxr_keyword">class</strong>).intValue());
+<a class="jxr_linenumber" name="L74" href="#L74">74</a>          assertEquals(<span class="jxr_string">"20261114.120000-sqlite.log"</span>, doc.getString(<span class="jxr_string">"logFile"</span>));
+<a class="jxr_linenumber" name="L75" href="#L75">75</a>          Document database = doc.get(<span class="jxr_string">"database"</span>, Document.<strong class="jxr_keyword">class</strong>);
+<a class="jxr_linenumber" name="L76" href="#L76">76</a>          assertEquals(1_610_612_736L, database.get(<span class="jxr_string">"sizeBytes"</span>, Number.<strong class="jxr_keyword">class</strong>).longValue());
+<a class="jxr_linenumber" name="L77" href="#L77">77</a>          assertEquals(1.5, database.get(<span class="jxr_string">"sizeGiB"</span>, Number.<strong class="jxr_keyword">class</strong>).doubleValue());
+<a class="jxr_linenumber" name="L78" href="#L78">78</a>  
+<a class="jxr_linenumber" name="L79" href="#L79">79</a>          assertEquals(published.toString(), doc.getString(<span class="jxr_string">"indexTimestamp"</span>));
+<a class="jxr_linenumber" name="L80" href="#L80">80</a>          assertEquals(1.5, doc.get(<span class="jxr_string">"indexAgeDays"</span>, Number.<strong class="jxr_keyword">class</strong>).doubleValue());
+<a class="jxr_linenumber" name="L81" href="#L81">81</a>          List&lt;Document&gt; chunks = doc.get(<span class="jxr_string">"index"</span>, Document.<strong class="jxr_keyword">class</strong>).getList(<span class="jxr_string">"chunks"</span>, Document.<strong class="jxr_keyword">class</strong>);
+<a class="jxr_linenumber" name="L82" href="#L82">82</a>          assertEquals(1, chunks.size());
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>          assertEquals(<span class="jxr_string">"nexus-maven-repository-index.gz"</span>, chunks.get(0).getString(<span class="jxr_string">"name"</span>));
+<a class="jxr_linenumber" name="L84" href="#L84">84</a>          assertEquals(published.toString(), chunks.get(0).getString(<span class="jxr_string">"timestamp"</span>));
+<a class="jxr_linenumber" name="L85" href="#L85">85</a>      }
+<a class="jxr_linenumber" name="L86" href="#L86">86</a>  
+<a class="jxr_linenumber" name="L87" href="#L87">87</a>      @Test
+<a class="jxr_linenumber" name="L88" href="#L88">88</a>      @DisplayName(<span class="jxr_string">"The data properties describe the loaded database, readable by java.util.Properties"</span>)
+<a class="jxr_linenumber" name="L89" href="#L89">89</a>      <strong class="jxr_keyword">void</strong> testDataProperties() <strong class="jxr_keyword">throws</strong> Exception {
+<a class="jxr_linenumber" name="L90" href="#L90">90</a>          RunSummary summary = <strong class="jxr_keyword">new</strong> RunSummary(DatabaseType.SQLITE, <span class="jxr_string">"file:///index/"</span>, <span class="jxr_string">"x.log"</span>);
+<a class="jxr_linenumber" name="L91" href="#L91">91</a>          summary.setDatabaseUrl(<span class="jxr_string">"jdbc:sqlite:/data/mavendb.sqlite"</span>);
+<a class="jxr_linenumber" name="L92" href="#L92">92</a>          summary.setDatabaseSizeBytes(26_000_000_000L);
+<a class="jxr_linenumber" name="L93" href="#L93">93</a>          summary.putIndex(<span class="jxr_string">"indexId"</span>, <span class="jxr_string">"central"</span>);
+<a class="jxr_linenumber" name="L94" href="#L94">94</a>          summary.putIndex(<span class="jxr_string">"indexUrl"</span>, <span class="jxr_string">"https://repo.maven.apache.org/maven2/.index/"</span>);
+<a class="jxr_linenumber" name="L95" href="#L95">95</a>          Instant published = Instant.parse(<span class="jxr_string">"2026-11-22T10:15:30Z"</span>);
+<a class="jxr_linenumber" name="L96" href="#L96">96</a>          summary.setIndexTimestamp(published);
+<a class="jxr_linenumber" name="L97" href="#L97">97</a>          summary.setRecords(1_003, 1_000);
+<a class="jxr_linenumber" name="L98" href="#L98">98</a>          summary.putTableRows(<span class="jxr_string">"g"</span>, 10);
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>          summary.putTableRows(<span class="jxr_string">"ga"</span>, 20);
+<a class="jxr_linenumber" name="L100" href="#L100">100</a>         summary.succeeded();
+<a class="jxr_linenumber" name="L101" href="#L101">101</a> 
+<a class="jxr_linenumber" name="L102" href="#L102">102</a>         assertEquals(Path.of(<span class="jxr_string">"/data/mavendb.sqlite"</span>), summary.databaseFile());
+<a class="jxr_linenumber" name="L103" href="#L103">103</a>         String text = summary.toDataProperties();
+<a class="jxr_linenumber" name="L104" href="#L104">104</a>         assertTrue(text.contains(<span class="jxr_string">"indexTimestamp=2026-11-22T10:15:30Z"</span> + System.lineSeparator()), <span class="jxr_string">"no escaped colons: "</span> + text);
+<a class="jxr_linenumber" name="L105" href="#L105">105</a> 
+<a class="jxr_linenumber" name="L106" href="#L106">106</a>         Properties props = <strong class="jxr_keyword">new</strong> Properties();
+<a class="jxr_linenumber" name="L107" href="#L107">107</a>         props.load(<strong class="jxr_keyword">new</strong> StringReader(text));
+<a class="jxr_linenumber" name="L108" href="#L108">108</a>         assertEquals(<span class="jxr_string">"sqlite"</span>, props.getProperty(<span class="jxr_string">"dbType"</span>));
+<a class="jxr_linenumber" name="L109" href="#L109">109</a>         assertEquals(<span class="jxr_string">"mavendb.sqlite"</span>, props.getProperty(<span class="jxr_string">"databaseFile"</span>));
+<a class="jxr_linenumber" name="L110" href="#L110">110</a>         assertEquals(<span class="jxr_string">"26000000000"</span>, props.getProperty(<span class="jxr_string">"databaseSizeBytes"</span>));
+<a class="jxr_linenumber" name="L111" href="#L111">111</a>         assertEquals(<span class="jxr_string">"central"</span>, props.getProperty(<span class="jxr_string">"indexId"</span>));
+<a class="jxr_linenumber" name="L112" href="#L112">112</a>         assertEquals(<span class="jxr_string">"https://repo.maven.apache.org/maven2/.index/"</span>, props.getProperty(<span class="jxr_string">"indexUrl"</span>));
+<a class="jxr_linenumber" name="L113" href="#L113">113</a>         assertEquals(published, Instant.parse(props.getProperty(<span class="jxr_string">"indexTimestamp"</span>)));
+<a class="jxr_linenumber" name="L114" href="#L114">114</a>         assertEquals(<span class="jxr_string">"1000"</span>, props.getProperty(<span class="jxr_string">"records"</span>));
+<a class="jxr_linenumber" name="L115" href="#L115">115</a>         assertEquals(<span class="jxr_string">"10"</span>, props.getProperty(<span class="jxr_string">"rows.g"</span>));
+<a class="jxr_linenumber" name="L116" href="#L116">116</a>         assertEquals(<span class="jxr_string">"20"</span>, props.getProperty(<span class="jxr_string">"rows.ga"</span>));
+<a class="jxr_linenumber" name="L117" href="#L117">117</a>         assertTrue(props.containsKey(<span class="jxr_string">"loadedTime"</span>));
+<a class="jxr_linenumber" name="L118" href="#L118">118</a>     }
+<a class="jxr_linenumber" name="L119" href="#L119">119</a> 
+<a class="jxr_linenumber" name="L120" href="#L120">120</a>     @Test
+<a class="jxr_linenumber" name="L121" href="#L121">121</a>     @DisplayName(<span class="jxr_string">"Database file from the JDBC URL"</span>)
+<a class="jxr_linenumber" name="L122" href="#L122">122</a>     <strong class="jxr_keyword">void</strong> testDatabaseFile() {
+<a class="jxr_linenumber" name="L123" href="#L123">123</a>         RunSummary summary = <strong class="jxr_keyword">new</strong> RunSummary(DatabaseType.DUCKDB, <span class="jxr_string">"file:///index/"</span>, <span class="jxr_string">"x.log"</span>);
+<a class="jxr_linenumber" name="L124" href="#L124">124</a>         summary.setDatabaseUrl(<span class="jxr_string">"jdbc:duckdb:mavendb.duckdb?memory_limit=1GB"</span>);
+<a class="jxr_linenumber" name="L125" href="#L125">125</a>         assertEquals(Path.of(<span class="jxr_string">"mavendb.duckdb"</span>), summary.databaseFile());
+<a class="jxr_linenumber" name="L126" href="#L126">126</a>         summary.setDatabaseUrl(<span class="jxr_string">"jdbc:duckdb:"</span>);
+<a class="jxr_linenumber" name="L127" href="#L127">127</a>         assertNull(summary.databaseFile(), <span class="jxr_string">"in-memory database"</span>);
+<a class="jxr_linenumber" name="L128" href="#L128">128</a>     }
+<a class="jxr_linenumber" name="L129" href="#L129">129</a> 
+<a class="jxr_linenumber" name="L130" href="#L130">130</a>     @Test
+<a class="jxr_linenumber" name="L131" href="#L131">131</a>     @DisplayName(<span class="jxr_string">"A failed run records the error"</span>)
+<a class="jxr_linenumber" name="L132" href="#L132">132</a>     <strong class="jxr_keyword">void</strong> testFailure() {
+<a class="jxr_linenumber" name="L133" href="#L133">133</a>         RunSummary summary = <strong class="jxr_keyword">new</strong> RunSummary(DatabaseType.DUCKDB, <span class="jxr_string">"file:///index/"</span>, <span class="jxr_string">"x.log"</span>);
+<a class="jxr_linenumber" name="L134" href="#L134">134</a>         summary.failed(<strong class="jxr_keyword">new</strong> IllegalStateException(<span class="jxr_string">"boom"</span>));
+<a class="jxr_linenumber" name="L135" href="#L135">135</a>         Document doc = summary.toDocument();
+<a class="jxr_linenumber" name="L136" href="#L136">136</a>         assertEquals(<span class="jxr_string">"FAILED"</span>, doc.getString(<span class="jxr_string">"status"</span>));
+<a class="jxr_linenumber" name="L137" href="#L137">137</a>         assertEquals(<span class="jxr_string">"java.lang.IllegalStateException: boom"</span>, doc.getString(<span class="jxr_string">"error"</span>));
+<a class="jxr_linenumber" name="L138" href="#L138">138</a>         assertFalse(doc.get(<span class="jxr_string">"records"</span>, Document.<strong class="jxr_keyword">class</strong>).containsKey(<span class="jxr_string">"importPerSecond"</span>));
+<a class="jxr_linenumber" name="L139" href="#L139">139</a>         assertTrue(doc.containsKey(<span class="jxr_string">"indexTimestamp"</span>), <span class="jxr_string">"always present, null when the index was not read"</span>);
+<a class="jxr_linenumber" name="L140" href="#L140">140</a>         assertNull(doc.get(<span class="jxr_string">"indexTimestamp"</span>));
+<a class="jxr_linenumber" name="L141" href="#L141">141</a>         assertFalse(doc.containsKey(<span class="jxr_string">"indexAgeDays"</span>));
+<a class="jxr_linenumber" name="L142" href="#L142">142</a>     }
+<a class="jxr_linenumber" name="L143" href="#L143">143</a> }
+</pre>
+<hr/>
+<div id="footer">© 2026 <a href="http://www.mavendb.org/">Maven DB</a></div>
+</body>
+</html>
