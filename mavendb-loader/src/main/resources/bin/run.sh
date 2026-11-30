@@ -3,9 +3,10 @@
 # Load the latest Maven Central index into a local database file, then package it for download.
 #
 # Usage:
-#   ./run.sh <path_to_repos_folder> <db_type>
+#   ./run.sh <db_type>                    Load from the index folder that download.sh writes to
+#   ./run.sh <index_folder_uri> <db_type> Load from another index folder
 # Example:
-#   ./run.sh file:///path/to/central-index/repo.maven.apache.org/maven2/.index/ sqlite
+#   ./download.sh && ./run.sh sqlite
 #   ./run.sh file:///path/to/central-index/repo.maven.apache.org/maven2/.index/ duckdb
 #
 # Output, in ../var:
@@ -21,15 +22,19 @@ timestamp() {
   echo $(basename $0) $retval
 }
 
-if [ $# -lt 2 ]; then
-  echo "$0 $(timestamp) The repos folder and dbtype are expected."
-  exit 1
-fi
+case $# in
+  1) DB_TYPE="$1"; INDEX_OPTION="" ;;
+  2) DB_TYPE="$2"; INDEX_OPTION="-f $1" ;;
+  *)
+    echo "$0 $(timestamp) Expected: <db_type>, or <index_folder_uri> <db_type>"
+    exit 1
+    ;;
+esac
 
-case "$2" in
+case "$DB_TYPE" in
   sqlite|duckdb) ;;
   *)
-    echo "$(timestamp) Invalid db type: $2. Expected sqlite or duckdb."
+    echo "$(timestamp) Invalid db type: $DB_TYPE. Expected sqlite or duckdb."
     exit 1
     ;;
 esac
@@ -72,19 +77,19 @@ JAVA_OPTS=" \
  '-XX:StartFlightRecording=disk=true,dumponexit=true,filename=../log/profile.jfr,name=Profiling,settings=profile,method-timing=org.mavendb.loader.DatabaseRepository::storeSQL;org.mavendb.loader.DatabaseRepository::storeDuckDB;org.mavendb.loader.DatabaseRepository::executeSQLScript' \
 "
 
-DB_FILE="mavendb.$2"
+DB_FILE="mavendb.$DB_TYPE"
 
 # Start from an empty database file, and drop the facts of the previous load: the loader writes them anew on success
 rm -rf "$DB_FILE" "$DB_FILE.wal" "$DB_FILE.tmp" "$DB_FILE.properties"
 
-RUN_CMD="java $JAVA_OPTS -Xmx32g -server -jar $BASEDIR/../mavendb-loader.jar -f $1 -d $2"
+RUN_CMD="java $JAVA_OPTS -Xmx32g -server -jar $BASEDIR/../mavendb-loader.jar $INDEX_OPTION -d $DB_TYPE"
 echo "$(timestamp) $RUN_CMD"
 eval               $RUN_CMD
 RUN_STATUS=$?
 
 # A failed load leaves an incomplete database: do not package it, and pass the failure on to bin/pipeline.sh
 if [ $RUN_STATUS -ne 0 ]; then
-  echo "$(timestamp) Load into $2 failed with exit code $RUN_STATUS, see the log folder. Packaging skipped."
+  echo "$(timestamp) Load into $DB_TYPE failed with exit code $RUN_STATUS, see the log folder. Packaging skipped."
   exit $RUN_STATUS
 fi
 if [ ! -f "$DB_FILE.properties" ]; then

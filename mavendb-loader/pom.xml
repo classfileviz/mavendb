@@ -319,7 +319,7 @@
                     <descriptors>
                         <descriptor>src/main/assembly/dist.xml</descriptor>
                     </descriptors>
-                    <finalName>${project.artifactId}-${project.version}-${maven.build.timestamp}</finalName>
+                    <finalName>${project.artifactId}-${project.version}</finalName>
                     <outputDirectory>dist</outputDirectory>
                 </configuration>
                 <executions>
