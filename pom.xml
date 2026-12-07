@@ -55,7 +55,7 @@
         <indexer.version>7.1.6</indexer.version><!-- https://mvnrepository.com/artifact/org.apache.maven.indexer/indexer-reader -->
         <maven-fluido-skin.version>2.1.0</maven-fluido-skin.version><!-- https://mvnrepository.com/artifact/org.apache.maven.skins/maven-fluido-skin -->
         <junit.version>6.1.3</junit.version><!-- https://mvnrepository.com/artifact/org.junit.jupiter/junit-jupiter -->
-        <bson.version>5.15.0</bson.version><!-- https://mvnrepository.com/artifact/org.mongodb/bson -->
+        <bson.version>5.16.0</bson.version><!-- https://mvnrepository.com/artifact/org.mongodb/bson -->
         <mybatis.version>3.6.0</mybatis.version><!-- https://mvnrepository.com/artifact/org.mybatis/mybatis -->
         <sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version><!-- https://mvnrepository.com/artifact/org.xerial/sqlite-jdbc -->
         <slf4j.version>2.0.20</slf4j.version><!-- https://mvnrepository.com/artifact/org.slf4j/slf4j-jdk14 -->
